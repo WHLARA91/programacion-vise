@@ -1,0 +1,1274 @@
+:root {
+  --navy: #0f294a;
+  --navy-light: #1e40af;
+  --bg-page: #f1f5f9;
+  --card-bg: #ffffff;
+  --border: #cbd5e1;
+  --text-main: #0f172a;
+  --text-muted: #475569;
+
+  /* Colores corporativos de malla por puesto */
+  --turno-gris: #9ca3af;
+  --turno-cian: #67e8f9;
+  --turno-fucsia: #f0abfc;
+  --turno-disponible: #ffffff;
+  --turno-adicional: #bbf7d0;
+  --turno-no-prestado: #dc2626;
+  --holiday-red: #dc2626;
+
+  /* Colores exclusivos Reporte Individual Calendario */
+  --cal-diurno-amarillo: #fef08a;
+  --cal-nocturno-gris: #cbd5e1;
+  --cal-adicional-verde: #bbf7d0;
+  --cal-descanso-blanco: #ffffff;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--text-main);
+  font-size: 13px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ==================== LOADER GLOBAL ==================== */
+.loader-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  backdrop-filter: blur(2px);
+}
+
+.loader-box {
+  background: #ffffff;
+  padding: 24px 36px;
+  border-radius: 10px;
+  text-align: center;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+}
+
+.spinner {
+  width: 42px;
+  height: 42px;
+  border: 4px solid #e2e8f0;
+  border-top-color: var(--navy);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin: 0 auto 12px;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ==================== PANTALLA DE AUTENTICACIÓN ==================== */
+.auth-wrapper {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #09192f 0%, #163b6b 55%, #0f294a 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.auth-card {
+  background: #ffffff;
+  width: 100%;
+  max-width: 460px;
+  border-radius: 12px;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.auth-header {
+  background: #0f294a;
+  color: #ffffff;
+  padding: 22px 20px;
+  text-align: center;
+}
+
+.auth-header .brand-logo {
+  display: inline-block;
+  margin-bottom: 10px;
+}
+
+.auth-header h1 {
+  font-size: 18px;
+  margin-bottom: 4px;
+}
+
+.auth-header p {
+  font-size: 12px;
+  color: #cbd5e1;
+  margin-bottom: 10px;
+}
+
+.auth-sec-badge {
+  margin: 0 auto;
+}
+
+.btn-block {
+  width: 100%;
+  justify-content: center;
+  padding: 10px;
+  font-size: 13px;
+}
+
+.alert-inline-error {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #f87171;
+  padding: 8px 10px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.demo-credentials-box {
+  background: #f8fafc;
+  border-top: 1px solid var(--border);
+  padding: 14px 16px;
+}
+
+.demo-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.demo-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.demo-user-btn {
+  background: #ffffff;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  padding: 7px 8px;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: all 0.15s;
+}
+
+.demo-user-btn:hover {
+  border-color: var(--navy);
+  background: #eff6ff;
+}
+
+.demo-user-btn strong {
+  font-size: 11px;
+  color: var(--navy);
+}
+
+.demo-user-btn span {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+/* ==================== HEADER & SEGURIDAD ==================== */
+.app-header {
+  background: linear-gradient(135deg, #0b1f3a 0%, #163b6b 100%);
+  color: #ffffff;
+  padding: 12px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.header-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-logo {
+  background: #eab308;
+  color: #0f172a;
+  font-weight: 900;
+  font-size: 18px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  letter-spacing: 1px;
+}
+
+.header-brand h1 {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.header-brand .subtitle {
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.header-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.security-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid #10b981;
+  color: #6ee7b7;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.clock-badge {
+  background: rgba(255, 255, 255, 0.12);
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+
+/* ==================== NAVEGACIÓN PRINCIPAL ==================== */
+.main-nav {
+  background: #ffffff;
+  border-bottom: 2px solid var(--border);
+  padding: 0 24px;
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.nav-btn {
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  padding: 12px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s;
+}
+
+.nav-btn:hover {
+  color: var(--navy);
+  background: #f8fafc;
+}
+
+.nav-btn.active {
+  color: var(--navy);
+  border-bottom-color: var(--navy);
+  background: #eff6ff;
+}
+
+/* ==================== BARRA DE PESTAÑAS DE ZONA ==================== */
+.zone-switcher-bar {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--navy);
+  border-radius: 8px;
+  padding: 10px 16px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.zone-bar-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  color: var(--navy);
+  font-size: 13px;
+}
+
+.zone-tabs-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.zone-tab-btn {
+  padding: 7px 14px;
+  border: 1px solid #94a3b8;
+  background: #f8fafc;
+  color: #0f172a;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.zone-tab-btn:hover {
+  background: #e2e8f0;
+}
+
+.zone-tab-btn.active {
+  background: var(--navy);
+  color: #ffffff;
+  border-color: var(--navy);
+  box-shadow: 0 2px 6px rgba(15, 41, 74, 0.25);
+}
+
+.zone-locked-badge {
+  background: #dbeafe;
+  color: #1e3a8a;
+  border: 1px solid #93c5fd;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-weight: 800;
+  font-size: 12px;
+}
+
+/* ==================== CONTENEDOR Y TARJETAS ==================== */
+.container {
+  max-width: 1580px;
+  margin: 18px auto;
+  padding: 0 18px 40px;
+}
+
+.tab-content {
+  display: none;
+}
+
+.tab-content.active {
+  display: block;
+}
+
+.card {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  overflow: hidden;
+}
+
+.section-block {
+  margin-bottom: 22px;
+}
+
+.mt-1 { margin-top: 16px; }
+
+.card-header {
+  padding: 10px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: #ffffff;
+}
+
+.card-header h2 {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.header-navy { background: var(--navy); }
+.header-green { background: #15803d; }
+.header-red { background: #b91c1c; }
+
+/* ==================== BARRA DE FILTROS Y LEYENDA ==================== */
+.toolbar-card {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.filter-group, .action-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filter-group label {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+select, input, textarea {
+  padding: 7px 10px;
+  border: 1px solid #94a3b8;
+  border-radius: 5px;
+  font-size: 13px;
+  background: #ffffff;
+}
+
+.btn {
+  padding: 7px 13px;
+  border: none;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: opacity 0.15s;
+}
+
+.btn:hover { opacity: 0.9; }
+.btn-primary { background: var(--navy); color: #ffffff; }
+.btn-secondary { background: #334155; color: #ffffff; }
+.btn-success { background: #15803d; color: #ffffff; }
+.btn-danger { background: #dc2626; color: #ffffff; }
+.btn-outline { background: #ffffff; border: 1px solid #94a3b8; color: #0f172a; }
+.btn-sm { padding: 4px 8px; font-size: 11px; }
+
+.legend-bar {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 14px;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 1px solid #64748b;
+  border-radius: 3px;
+}
+
+.legend-hint {
+  margin-left: auto;
+  color: #1d4ed8;
+  font-weight: 500;
+}
+
+/* ==================== ALERTA DE TURNOS VACÍOS ==================== */
+.alert-banner {
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+}
+
+.alert-danger {
+  background: #fef2f2;
+  border: 1px solid #ef4444;
+  color: #991b1b;
+}
+
+.alert-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+#empty-shifts-list {
+  margin-left: 22px;
+  max-height: 110px;
+  overflow-y: auto;
+  font-size: 12px;
+}
+
+/* ==================== TABLAS GENERALES Y MALLA DE PUESTO ==================== */
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.data-table th, .data-table td {
+  border: 1px solid #cbd5e1;
+  padding: 6px 8px;
+  text-align: left;
+}
+
+.data-table thead th {
+  background: #e2e8f0;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+/* Tarjeta Independiente por Puesto */
+.puesto-card {
+  background: #ffffff;
+  border: 2px solid #94a3b8;
+  border-radius: 8px;
+  margin-bottom: 26px;
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.puesto-top-banner {
+  background: #dbeafe;
+  border-bottom: 1px solid #94a3b8;
+  padding: 8px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.puesto-title-block {
+  font-weight: 800;
+  font-size: 13px;
+  color: #0f294a;
+}
+
+.puesto-colabs-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.colab-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid #475569;
+  border-radius: 4px;
+  font-weight: 700;
+  font-size: 11px;
+  cursor: pointer;
+  transition: transform 0.1s, box-shadow 0.15s;
+}
+
+.colab-pill:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+}
+
+/* Malla matricial del puesto */
+.malla-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  min-width: 1180px;
+  font-size: 11px;
+}
+
+.malla-table th, .malla-table td {
+  border: 1px solid #64748b;
+  text-align: center;
+  padding: 4px 2px;
+}
+
+.malla-col-label {
+  width: 115px;
+  background: #f1f5f9;
+  font-weight: 700;
+  position: sticky;
+  left: 0;
+  z-index: 3;
+}
+
+.th-day-name {
+  background: #e2e8f0;
+  font-weight: 700;
+  text-transform: lowercase;
+}
+
+.th-day-date {
+  background: #cffafe;
+  font-weight: 700;
+}
+
+/* DOMINGOS Y FESTIVOS: Fuente de día y fecha en color ROJO */
+.is-sunday-or-holiday {
+  color: var(--holiday-red) !important;
+  font-weight: 800;
+}
+
+/* Celdas de turnos y sus colores oficiales */
+.shift-cell {
+  cursor: pointer;
+  font-weight: 700;
+  height: 32px;
+  transition: filter 0.12s, outline 0.12s;
+  user-select: none;
+  line-height: 1.15;
+}
+
+.shift-cell:hover {
+  filter: brightness(0.93);
+  outline: 2px solid #0f172a;
+}
+
+.custom-hours-tag {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 800;
+  background: rgba(15, 23, 42, 0.12);
+  border-radius: 3px;
+  margin-top: 1px;
+  padding: 0 2px;
+}
+
+.color-gris {
+  background-color: var(--turno-gris) !important;
+  color: #0f172a !important;
+}
+
+.color-cian {
+  background-color: var(--turno-cian) !important;
+  color: #0f172a !important;
+}
+
+.color-fucsia {
+  background-color: var(--turno-fucsia) !important;
+  color: #0f172a !important;
+}
+
+.color-disponible {
+  background-color: var(--turno-disponible) !important;
+  color: #0f172a !important;
+  border: 1.5px solid #334155 !important;
+}
+
+.color-adicional {
+  background-color: var(--turno-adicional) !important;
+  color: #14532d !important;
+}
+
+.color-no-prestado {
+  background-color: var(--turno-no-prestado) !important;
+  color: #ffffff !important;
+}
+
+.color-vacio {
+  background-color: #fff1f2 !important;
+  color: #be123c !important;
+}
+
+/* Celda en blanco para puestos de Programación No Convencional sin asignar */
+.color-blanco-nc {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+/* AYUDA VISUAL: Resaltado de programación de un colaborador en la quincena */
+.highlight-cc {
+  outline: 3px solid #f59e0b !important;
+  box-shadow: inset 0 0 0 2px #0f172a;
+  z-index: 2;
+  position: relative;
+}
+
+.dimmed-cc {
+  opacity: 0.35;
+}
+
+/* ==================== SECCIÓN INFERIOR POR PUESTO (IZQ: FALTANTES / DER: COBERTURAS) ==================== */
+.puesto-bottom-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 10px;
+  background: #f8fafc;
+  border-top: 2px solid #94a3b8;
+}
+
+.subtable-box {
+  background: #ffffff;
+  border: 1px solid #94a3b8;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.subtable-title-left {
+  background: #fef08a;
+  color: #0f172a;
+  font-weight: 800;
+  padding: 5px 10px;
+  font-size: 11px;
+  border-bottom: 1px solid #94a3b8;
+}
+
+.subtable-title-right {
+  background: #dcfce7;
+  color: #14532d;
+  font-weight: 800;
+  padding: 5px 10px;
+  font-size: 11px;
+  border-bottom: 1px solid #94a3b8;
+}
+
+.mini-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.mini-table th, .mini-table td {
+  border: 1px solid #cbd5e1;
+  padding: 4px 6px;
+}
+
+.mini-table th {
+  background: #f1f5f9;
+  font-weight: 700;
+}
+
+/* ==================== FORMULARIOS Y PANEL DE DÍA DE INICIO DE CICLO ==================== */
+.two-col-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.form-grid {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.form-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.form-row-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.form-group label {
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.cycle-start-panel {
+  background: #f8fafc;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.cycle-panel-title {
+  display: block;
+  font-weight: 700;
+  color: var(--navy);
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+
+.cycle-colabs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cycle-colab-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  padding: 6px 8px;
+  border-radius: 5px;
+  flex-wrap: wrap;
+}
+
+.cycle-colab-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.helper-text {
+  color: #1d4ed8;
+  font-weight: 600;
+  font-size: 11px;
+}
+
+.badge {
+  padding: 3px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.badge-light { background: #ffffff; color: #0f172a; }
+.badge-dark { background: #0f172a; color: #ffffff; }
+
+/* ==================== REPORTE INDIVIDUAL TIPO CALENDARIO ==================== */
+.employee-summary-box {
+  padding: 12px 16px;
+  background: #f8fafc;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  font-size: 13px;
+}
+
+.calendar-legend-strip {
+  padding: 8px 16px;
+  background: #ffffff;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.calendar-grid-container {
+  padding: 16px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(115px, 1fr));
+  gap: 8px;
+  min-width: 840px;
+}
+
+.cal-weekday-header {
+  background: #0f294a;
+  color: #ffffff;
+  text-align: center;
+  padding: 6px;
+  font-weight: 700;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.cal-day-box {
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  min-height: 92px;
+  padding: 6px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.cal-day-box.out-of-quincena {
+  background: #f1f5f9;
+  opacity: 0.45;
+}
+
+.cal-day-top {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 800;
+  font-size: 12px;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 3px;
+}
+
+.cal-day-body {
+  margin-top: 5px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Colores obligatorios en Reporte Individual Calendario */
+.cal-turno-diurno {
+  background-color: var(--cal-diurno-amarillo) !important;
+  color: #0f172a !important;
+  border: 1px solid #eab308 !important;
+}
+
+.cal-turno-nocturno {
+  background-color: var(--cal-nocturno-gris) !important;
+  color: #0f172a !important;
+  border: 1px solid #64748b !important;
+}
+
+.cal-turno-adicional {
+  background-color: var(--cal-adicional-verde) !important;
+  color: #14532d !important;
+  border: 1px solid #22c55e !important;
+}
+
+.cal-turno-descanso {
+  background-color: var(--cal-descanso-blanco) !important;
+  color: #0f172a !important;
+  border: 1px solid #94a3b8 !important;
+}
+
+.cal-turno-novedad {
+  background-color: #fecaca !important;
+  color: #991b1b !important;
+  border: 1px solid #ef4444 !important;
+}
+
+/* MODO EXPORTACIÓN PDF: Compacta filas para que el mes completo quepa en 1 página horizontal sin cortes */
+.pdf-export-mode {
+  width: 1020px !important;
+  max-width: 1020px !important;
+  margin: 0 !important;
+  border: 1px solid #64748b !important;
+  box-shadow: none !important;
+}
+
+.pdf-export-mode .card-header {
+  padding: 6px 12px !important;
+}
+
+.pdf-export-mode .employee-summary-box,
+.pdf-export-mode .calendar-legend-strip {
+  padding: 5px 12px !important;
+  font-size: 11px !important;
+  gap: 12px !important;
+}
+
+.pdf-export-mode .table-responsive {
+  overflow: visible !important;
+}
+
+.pdf-export-mode .calendar-grid-container {
+  min-width: 100% !important;
+  width: 100% !important;
+  padding: 8px !important;
+  gap: 4px !important;
+  grid-template-columns: repeat(7, 1fr) !important;
+}
+
+.pdf-export-mode .cal-weekday-header {
+  padding: 4px !important;
+  font-size: 10px !important;
+}
+
+.pdf-export-mode .cal-day-box {
+  min-height: 54px !important;
+  padding: 3px 4px !important;
+}
+
+.pdf-export-mode .cal-day-top {
+  font-size: 10px !important;
+  padding-bottom: 2px !important;
+}
+
+.pdf-export-mode .cal-day-body {
+  margin-top: 2px !important;
+  padding: 2px 3px !important;
+  font-size: 9px !important;
+  line-height: 1.1 !important;
+}
+
+.pdf-export-mode .cal-day-body small {
+  display: block;
+  font-size: 8px !important;
+}
+
+/* ==================== MODAL ==================== */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  z-index: 9000;
+}
+
+.modal-card {
+  background: #ffffff;
+  width: 100%;
+  max-width: 480px;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+}
+
+.modal-header {
+  background: var(--navy);
+  color: #ffffff;
+  padding: 12px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.close-btn {
+  background: none;
+  border: none;
+  color: #ffffff;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.modal-subtitle {
+  padding: 10px 16px 0;
+  font-weight: 600;
+  color: #1e3a8a;
+}
+
+/* ==================== RESPONSIVIDAD MÓVIL Y TABLET ==================== */
+@media (max-width: 960px) {
+  .two-col-layout,
+  .puesto-bottom-split {
+    grid-template-columns: 1fr;
+  }
+
+  .legend-hint {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .app-header {
+    padding: 10px 14px;
+  }
+
+  .header-brand h1 {
+    font-size: 14px;
+  }
+
+  .hide-mobile {
+    display: none;
+  }
+
+  .main-nav {
+    padding: 0 8px;
+  }
+
+  .nav-btn {
+    padding: 10px 12px;
+    font-size: 12px;
+  }
+
+  .container {
+    padding: 0 10px 30px;
+    margin-top: 12px;
+  }
+
+  .toolbar-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .filter-group,
+  .action-group {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .filter-group select,
+  .filter-group button,
+  .action-group button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .form-row-2,
+  .form-row-3,
+  .demo-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .zone-switcher-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .zone-tabs-group {
+    flex-direction: column;
+  }
+
+  .zone-tab-btn {
+    width: 100%;
+    text-align: center;
+  }
+}
+
+/* Encabezado unificado negro carbón para días y fechas en la malla web */
+.malla-table th.th-day-name,
+.malla-table th.th-day-date {
+  background-color: #262626 !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+.malla-table th.th-day-name.is-sunday-or-holiday,
+.malla-table th.th-day-date.is-sunday-or-holiday {
+  color: #ff4444 !important;
+  font-weight: 700 !important;
+}
+
+/* ==================== LAYOUT BASE STICKY FOOTER ==================== */
+#app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+#app-shell > .container {
+  flex: 1;
+  width: 100%;
+}
+
+/* ==================== OPCIÓN 1: CORPORATIVO AZUL Y DORADO ==================== */
+.app-footer {
+  background: linear-gradient(90deg, #0b1f3a 0%, #0f294a 100%);
+  color: #cbd5e1;
+  border-top: 3px solid #eab308;
+  padding: 13px 24px;
+  font-size: 12px;
+  margin-top: 28px;
+}
+
+.footer-content {
+  max-width: 1580px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.footer-left,
+.footer-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.footer-brand {
+  color: #ffffff;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+.footer-right strong {
+  color: #fde047;
+  font-weight: 600;
+}
+
+.footer-badge {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(234, 179, 8, 0.45);
+  color: #f8fafc;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+@media (max-width: 768px) {
+  .footer-content {
+    flex-direction: column;
+    text-align: center;
+    justify-content: center;
+  }
+  .footer-sep {
+    display: none;
+  }
+}
+/* ==================== ALERTA DE CONTINUIDAD DE TURNO ADICIONAL ==================== */
+.continuity-alert-box {
+  background: #fffbeb;
+  border: 2px solid #f59e0b;
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-top: 12px;
+  color: #78350f;
+}
+
+.continuity-alert-title {
+  font-weight: 700;
+  font-size: 13px;
+  color: #b45309;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.continuity-alert-box p {
+  font-size: 12.5px;
+  line-height: 1.45;
+  margin: 0 0 10px 0;
+}
+
+.continuity-alert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.btn-warning {
+  background: #d97706;
+  color: #ffffff;
+  border: none;
+}
+
+.btn-warning:hover {
+  background: #b45309;
+}
