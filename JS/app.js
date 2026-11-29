@@ -1532,7 +1532,7 @@ document.addEventListener('DOMContentLoaded', () => {
     hideLoader();
   });
 
-  document.getElementById('btn-export-ind-pdf').addEventListener('click', async () => {
+  document.getElementById('btn-export-ind-pdf')?.addEventListener('click', async () => {
     showLoader('Generando documento PDF mensual completo...');
     await ViseReports.exportarCalendarioIndividualPDF(
       document.getElementById('rep-colab').value,
