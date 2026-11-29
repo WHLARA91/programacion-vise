@@ -7,15 +7,16 @@ const ViseStorage = (() => {
   const SESSION_KEY = 'vise_active_session_v4';
 
   // REEMPLAZA ESTOS VALORES CON LOS DE TU PROYECTO EN FIREBASE CONSOLE:
-  const FIREBASE_CONFIG = {
-    apiKey: 'TU_API_KEY',
-    authDomain: 'TU_PROYECTO.firebaseapp.com',
-    databaseURL: 'https://web-programacion-vise-default-rtdb.firebaseio.com',
-    projectId: 'TU_PROYECTO',
-    storageBucket: 'TU_PROYECTO.appspot.com',
-    messagingSenderId: 'TU_SENDER_ID',
-    appId: 'TU_APP_ID',
-  };
+  const firebaseConfig = {
+  apiKey: "AIzaSyAByEI8z4ZLvCQNG-Ykzdl4W1dSRNB2MTw",
+  authDomain: "web-programacion-vise.firebaseapp.com",
+  databaseURL: "https://web-programacion-vise-default-rtdb.firebaseio.com",
+  projectId: "web-programacion-vise",
+  storageBucket: "web-programacion-vise.firebasestorage.app",
+  messagingSenderId: "385373958126",
+  appId: "1:385373958126:web:c6c93f60d9019cf9c9e8ff",
+  measurementId: "G-R87VKTGHKG"
+};
 
   // Orden oficial de tripletas por color en cada puesto: 1° Gris, 2° Fucsia, 3° Cian
   const COLOR_ORDER = {
