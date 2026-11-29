@@ -39,28 +39,6 @@ document.addEventListener('DOMContentLoaded', () => {
   updateClock();
   setInterval(updateClock, 1000);
 
-  // ==================== SEMILLA INICIAL ====================
-  function ensureSeedSchedule() {
-    const data = ViseStorage.load();
-    const hasAnyShift = Object.keys(data.turnos || {}).length > 0;
-    if (!hasAnyShift) {
-      data.puestos.forEach((p) => {
-        if (p.tipo === '2x2x2' || p.tipo === '5x2') {
-          ViseScheduler.generarProgramacionAutomatica(
-            p.id,
-            state.year,
-            state.month,
-            state.quincena,
-            p.tipo,
-            {},
-            false
-          );
-        }
-      });
-    }
-  }
-  ensureSeedSchedule();
-
   // ==================== AUTENTICACIÓN Y SESIÓN ====================
   function applyAuthenticatedSession(user) {
     state.currentUser = user;
@@ -1563,6 +1541,20 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('rep-quincena').value
     );
     hideLoader();
+  });
+
+  // ==================== SINCRONIZACIÓN EN TIEMPO REAL (PC <-> CELULAR) ====================
+  ViseStorage.initRealtimeSync(() => {
+    if (!state.currentUser) return;
+    // No interrumpir si el usuario tiene abierto el modal de edición de celda
+    if (!modal.classList.contains('hidden')) return;
+
+    const activeTab = document.querySelector('.tab-content.active')?.id;
+    if (activeTab === 'tab-dashboard') renderDashboard();
+    if (activeTab === 'tab-personal') renderPersonalTab();
+    if (activeTab === 'tab-generador') renderGeneradorTab();
+    if (activeTab === 'tab-novedades') renderNovedadesTab();
+    if (activeTab === 'tab-reporte-individual') renderReporteIndividualTab();
   });
 
   // ==================== RESTAURAR SESIÓN SI EXISTE ====================
