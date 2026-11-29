@@ -1,21 +1,27 @@
 /**
- * Capa de Persistencia Desacoplada (Deployment-Ready) y Autenticación RBAC
+ * Capa de Persistencia en Tiempo Real (Firebase Realtime Database + Caché Local) y Autenticación RBAC
  */
 const ViseStorage = (() => {
   const ZONAS = ['SUBA', 'TABIO', 'NEMOCÓN - SUESCA Y CC'];
-  const STORAGE_KEY = 'vise_programacion_operativa_db_v3';
-  const SESSION_KEY = 'vise_active_session_v3';
+  const STORAGE_KEY = 'vise_programacion_operativa_db_v4';
+  const SESSION_KEY = 'vise_active_session_v4';
+
+  // REEMPLAZA ESTOS VALORES CON LOS DE TU PROYECTO EN FIREBASE CONSOLE:
+  const FIREBASE_CONFIG = {
+    apiKey: 'TU_API_KEY',
+    authDomain: 'TU_PROYECTO.firebaseapp.com',
+    databaseURL: 'https://TU_PROYECTO-default-rtdb.firebaseio.com',
+    projectId: 'TU_PROYECTO',
+    storageBucket: 'TU_PROYECTO.appspot.com',
+    messagingSenderId: 'TU_SENDER_ID',
+    appId: 'TU_APP_ID',
+  };
 
   // Orden oficial de tripletas por color en cada puesto: 1° Gris, 2° Fucsia, 3° Cian
   const COLOR_ORDER = {
     gris: 1,
     fucsia: 2,
     cian: 3,
-  };
-
-  const DEPLOYMENT_CONFIG = {
-    mode: 'LOCAL_PERSISTENT',
-    apiBaseUrl: '/api/v1',
   };
 
   const USERS_CATALOG = [
@@ -54,6 +60,87 @@ const ViseStorage = (() => {
   ];
 
   const STANDARD_FRANJAS = ['06:00 - 18:00', '18:00 - 06:00', 'DESCANSO'];
+
+  let dbRef = null;
+  let isApplyingRemoteUpdate = false;
+
+  function isFirebaseConfigured() {
+    return (
+      typeof firebase !== 'undefined' &&
+      FIREBASE_CONFIG.databaseURL &&
+      !FIREBASE_CONFIG.databaseURL.includes('TU_PROYECTO')
+    );
+  }
+
+  function normalizeData(raw) {
+    if (!raw || typeof raw !== 'object') return getDefaultData();
+    return {
+      schemaVersion: raw.schemaVersion || '3.1',
+      puestos: Array.isArray(raw.puestos)
+        ? raw.puestos.filter(Boolean)
+        : Object.values(raw.puestos || {}),
+      colaboradores: Array.isArray(raw.colaboradores)
+        ? raw.colaboradores.filter(Boolean)
+        : Object.values(raw.colaboradores || {}),
+      turnos: raw.turnos && typeof raw.turnos === 'object' ? raw.turnos : {},
+      novedades: Array.isArray(raw.novedades)
+        ? raw.novedades.filter(Boolean)
+        : Object.values(raw.novedades || {}),
+      lastUpdated: raw.lastUpdated || new Date().toISOString(),
+    };
+  }
+
+  function pushToCloud(data) {
+    if (!dbRef || isApplyingRemoteUpdate) return;
+    // Eliminar propiedades undefined antes de enviar a Firebase
+    const cleanPayload = JSON.parse(JSON.stringify(normalizeData(data)));
+    dbRef.set(cleanPayload).catch((err) => {
+      console.error('Error sincronizando con Firebase:', err);
+    });
+  }
+
+  /**
+   * Inicia la escucha bidireccional en tiempo real con Firebase Realtime Database.
+   */
+  function initRealtimeSync(onDataUpdatedCallback) {
+    if (!isFirebaseConfigured()) {
+      console.warn('Firebase aún no configurado. Operando en modo local.');
+      return;
+    }
+
+    try {
+      if (!firebase.apps.length) {
+        firebase.initializeApp(FIREBASE_CONFIG);
+      }
+      dbRef = firebase.database().ref('vise_operaciones_v1');
+
+      dbRef.on('value', (snapshot) => {
+        const remoteVal = snapshot.val();
+        const hasRemoteRecords =
+          remoteVal &&
+          ((remoteVal.puestos && Object.keys(remoteVal.puestos).length > 0) ||
+            (remoteVal.colaboradores && Object.keys(remoteVal.colaboradores).length > 0));
+
+        if (hasRemoteRecords) {
+          const normalized = normalizeData(remoteVal);
+          isApplyingRemoteUpdate = true;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+          isApplyingRemoteUpdate = false;
+          if (typeof onDataUpdatedCallback === 'function') {
+            onDataUpdatedCallback(normalized);
+          }
+        } else {
+          // Si Firebase está vacío pero este dispositivo ya tiene datos cargados, subirlos a la nube
+          const localCurrent = load();
+          if (localCurrent.puestos.length > 0 || localCurrent.colaboradores.length > 0) {
+            pushToCloud(localCurrent);
+          }
+        }
+      });
+    } catch (err) {
+      console.error('Error inicializando Firebase:', err);
+    }
+  }
 
   function sortColaboradoresByColor(colabs) {
     return [...colabs].sort((a, b) => {
@@ -97,9 +184,6 @@ const ViseStorage = (() => {
   }
 
   function getDefaultData() {
-    const today = new Date();
-    const y = today.getFullYear();
-
     return {
       schemaVersion: '3.1',
       puestos: [],
@@ -112,28 +196,20 @@ const ViseStorage = (() => {
   function load() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      const def = getDefaultData();
-      save(def);
-      return def;
+      return getDefaultData();
     }
     try {
-      const parsed = JSON.parse(raw);
-      if (!parsed.puestos || !parsed.colaboradores) {
-        const def = getDefaultData();
-        save(def);
-        return def;
-      }
-      return parsed;
+      return normalizeData(JSON.parse(raw));
     } catch {
-      const def = getDefaultData();
-      save(def);
-      return def;
+      return getDefaultData();
     }
   }
 
   function save(data) {
-    data.lastUpdated = new Date().toISOString();
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    const normalized = normalizeData(data);
+    normalized.lastUpdated = new Date().toISOString();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+    pushToCloud(normalized);
   }
 
   function exportBackupJSON() {
@@ -270,9 +346,6 @@ const ViseStorage = (() => {
     save(data);
   }
 
-  /**
-   * Intercambia la tripleta (color) y los turnos titulares asignados entre dos colaboradores de un mismo puesto.
-   */
   function intercambiarTripletaColaboradores(colabIdA, colabIdB) {
     if (!colabIdA || !colabIdB || colabIdA === colabIdB) {
       throw new Error('Debe seleccionar dos colaboradores diferentes para intercambiar de tripleta.');
@@ -297,11 +370,9 @@ const ViseStorage = (() => {
     const ccA = colA.cc;
     const ccB = colB.cc;
 
-    // 1. Intercambiar colores (tripletas) en la ficha de ambos colaboradores
     colA.color = colorB;
     colB.color = colorA;
 
-    // 2. Intercambiar sus turnos TITULARES en la programación del puesto para mantener coherencia con su nueva tripleta
     const puestoTurnos = data.turnos?.[colA.puestoId];
     if (puestoTurnos) {
       Object.keys(puestoTurnos).forEach((isoDate) => {
@@ -325,10 +396,6 @@ const ViseStorage = (() => {
     return { colA, colB };
   }
 
-  /**
-   * Si un colaborador realiza un turno ADICIONAL en isoDate, lo retira de la celda DESCANSO de esa misma fecha
-   * dejándola en blanco limpio.
-   */
   function limpiarDescansoPorAdicional(data, ccAdicional, isoDate) {
     if (!ccAdicional || !isoDate || !data.turnos) return false;
     let removed = false;
@@ -348,10 +415,6 @@ const ViseStorage = (() => {
     return removed;
   }
 
-  /**
-   * Registra la novedad, detecta el turno afectado en la programación del puesto
-   * y vacía únicamente los turnos DIURNO o NOCTURNO (nunca DESCANSO).
-   */
   function registrarNovedad({ cc, tipo, turnoManual, fechaInicio, fechaFin, observacion }) {
     const data = load();
     const colab = data.colaboradores.find((c) => c.cc === cc.trim());
@@ -428,8 +491,8 @@ const ViseStorage = (() => {
   return {
     ZONAS,
     COLOR_ORDER,
-    DEPLOYMENT_CONFIG,
     STANDARD_FRANJAS,
+    initRealtimeSync,
     sortColaboradoresByColor,
     authenticate,
     getCurrentUser,
