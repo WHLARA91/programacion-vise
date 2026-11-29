@@ -214,6 +214,10 @@ const ViseStorage = (() => {
   }
 
   function exportBackupJSON() {
+    const user = getCurrentUser();
+    if (!user || user.rol !== 'COORDINADOR') {
+      throw new Error('Acceso denegado: Solo la Coordinación Operativa puede exportar respaldos.');
+    }
     const data = load();
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -222,6 +226,18 @@ const ViseStorage = (() => {
     a.download = `Respaldo_VISE_${ColombiaHolidays.toISODate(new Date())}.json`;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  function importBackupJSON(jsonString) {
+    const user = getCurrentUser();
+    if (!user || user.rol !== 'COORDINADOR') {
+      throw new Error('Acceso denegado: Solo la Coordinación Operativa puede restaurar respaldos.');
+    }
+    const parsed = JSON.parse(jsonString);
+    if (!Array.isArray(parsed.puestos) || !Array.isArray(parsed.colaboradores)) {
+      throw new Error('El archivo de respaldo JSON no tiene una estructura válida.');
+    }
+    save(parsed);
   }
 
   function importBackupJSON(jsonString) {
