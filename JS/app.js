@@ -53,6 +53,15 @@ document.addEventListener('DOMContentLoaded', () => {
         ? 'Coordinación Operativa General — Acceso Total a 3 Zonas'
         : `Supervisión Operativa — Zona Asignada: ${user.zona}`;
 
+    // Ocultar Respaldo y Restaurar si el usuario no es COORDINADOR
+    const isCoord = user.rol === 'COORDINADOR';
+    const btnExport = document.getElementById('btn-backup-export');
+    const inputImport = document.getElementById('input-backup-import');
+    const btnImportContainer = inputImport ? inputImport.closest('label') || inputImport : null;
+
+    if (btnExport) btnExport.classList.toggle('hidden', !isCoord);
+    if (btnImportContainer) btnImportContainer.classList.toggle('hidden', !isCoord);
+
     renderZoneBar();
     renderDashboard();
   }
