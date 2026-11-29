@@ -7,7 +7,7 @@ const ViseStorage = (() => {
   const SESSION_KEY = 'vise_active_session_v4';
 
   // REEMPLAZA ESTOS VALORES CON LOS DE TU PROYECTO EN FIREBASE CONSOLE:
-  const firebaseConfig = {
+  const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAByEI8z4ZLvCQNG-Ykzdl4W1dSRNB2MTw",
   authDomain: "web-programacion-vise.firebaseapp.com",
   databaseURL: "https://web-programacion-vise-default-rtdb.firebaseio.com",
