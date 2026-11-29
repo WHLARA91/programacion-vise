@@ -57,12 +57,10 @@ document.addEventListener('DOMContentLoaded', () => {
     renderDashboard();
   }
 
-  document.querySelectorAll('.demo-user-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.getElementById('login-username').value = btn.dataset.user;
-      document.getElementById('login-password').value = btn.dataset.pass;
-    });
-  });
+  const loginForm = document.getElementById('form-login');
+  if (loginForm) {
+    loginForm.reset();
+  }
 
   document.getElementById('form-login').addEventListener('submit', (e) => {
     e.preventDefault();
