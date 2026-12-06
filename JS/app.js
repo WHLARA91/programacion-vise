@@ -503,7 +503,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <article class="puesto-card">
               <div class="puesto-top-banner">
                 <div class="puesto-title-block">
-                  <i class="fa-solid fa-location-dot"></i> ${puesto.nombre} | CÓDIGO: ${puesto.codigo} | ${formatTipoPuestoBadge(puesto.tipo)}
+                  <i class="fa-solid fa-location-dot"></i> ${puesto.nombre}
                 </div>
                 <div class="puesto-colabs-strip">${pillsHtml}</div>
               </div>
