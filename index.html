@@ -3,193 +3,188 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Plataforma Web de Programación Operativa</title>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <link rel="stylesheet" href="CSS/styles.css" />
-  <!-- Librerías para exportación a Excel (.xlsx con colores y estilos) y PDF -->
+  <title>Programación Operativa | VISE LTDA</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <link rel="stylesheet" href="css/styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
 <body>
-  <!-- ==================== LOADER GLOBAL ==================== -->
-  <div id="global-loader" class="loader-overlay hidden" role="status" aria-live="polite">
+  <!-- LOADER GLOBAL -->
+  <div id="global-loader" class="loader-overlay hidden">
     <div class="loader-box">
-      <div class="spinner"></div>
+      <div class="shield-pulse">
+        <i class="fa-solid fa-shield-halved"></i>
+      </div>
       <p id="loader-text">Procesando programación operativa...</p>
     </div>
   </div>
 
-  <!-- ==================== PANTALLA DE AUTENTICACIÓN ==================== -->
-  <section id="auth-screen" class="auth-wrapper">
-    <div class="auth-card">
-      <div class="auth-header">
-        <div class="brand-logo">VISE</div>
-        <h1>Plataforma de Programación Operativa Contrato Sunshine Bouquet</h1>
-        <p>Control de Turnos, Novedades y Supervisión por Zonas</p>
-        <div class="security-badge auth-sec-badge">
+  <!-- PANTALLA DE AUTENTICACIÓN -->
+  <div id="login-screen" class="login-wrapper">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-shield">
           <i class="fa-solid fa-shield-halved"></i>
-          <span>Acceso Autenticado &bull;</span>
         </div>
+        <h1>VISE LTDA</h1>
+        <p>Sistema de Programación Operativa y Control de Turnos</p>
       </div>
 
-      <form id="form-login" class="form-grid">
+      <form id="login-form" class="login-form">
         <div class="form-group">
-          <label for="login-username"><i class="fa-solid fa-user"></i> Usuario *</label>
-          <input type="text" id="login-username" placeholder="Ingrese su usuario" required autocomplete="username" />
+          <label for="login-user"><i class="fa-solid fa-user"></i> Usuario</label>
+          <input type="text" id="login-user" placeholder="Ej: coord.general o sup.nemocon" required />
         </div>
         <div class="form-group">
-          <label for="login-password"><i class="fa-solid fa-lock"></i> Contraseña *</label>
-          <input type="password" id="login-password" placeholder="Ingrese su contraseña" required autocomplete="current-password" />
+          <label for="login-pass"><i class="fa-solid fa-lock"></i> Contraseña</label>
+          <input type="password" id="login-pass" placeholder="Ingrese su contraseña" required />
         </div>
-        <div id="login-error" class="alert-inline-error hidden"></div>
+        <div id="login-error" class="login-error hidden"></div>
         <button type="submit" class="btn btn-primary btn-block">
           <i class="fa-solid fa-right-to-bracket"></i> Ingresar al Sistema
         </button>
       </form>
-    </div>
-  </section>
 
-  <!-- ==================== APLICACIÓN PRINCIPAL (PROTEGIDA) ==================== -->
-  <div id="app-shell" class="hidden">
-    <!-- ENCABEZADO CORPORATIVO -->
-    <header class="app-header">
-      <div class="header-brand">
-        <div class="brand-logo">VISE</div>
-        <div>
-          <h1>Sistema de Programación Operativa contrato Sunshine Bouquet</h1>
-          <span class="subtitle" id="header-role-subtitle">Coordinación Operativa &amp; Supervisión de Zona</span>
+      <div class="quick-access-box">
+        <span>Acceso rápido por perfil:</span>
+        <div class="quick-btns">
+          <button type="button" class="btn-quick" data-u="coord.general" data-p="vise2026">Coordinador</button>
+          <button type="button" class="btn-quick" data-u="sup.suba" data-p="suba2026">Sup. Suba</button>
+          <button type="button" class="btn-quick" data-u="sup.tabio" data-p="tabio2026">Sup. Tabio</button>
+          <button type="button" class="btn-quick" data-u="sup.nemocon" data-p="nemocon2026">Sup. Nemocón</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- APLICACIÓN PRINCIPAL -->
+  <div id="app-container" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="app-logo">
+          <i class="fa-solid fa-shield-halved"></i>
+          <div>
+            <strong>VISE LTDA</strong>
+            <span>Programación Operativa</span>
+          </div>
+        </div>
+        <span id="user-role-badge" class="role-badge"></span>
+      </div>
+
+      <div class="topbar-center">
+        <div id="live-clock" class="clock-pill">
+          <i class="fa-regular fa-clock"></i> <span>--:--:--</span>
         </div>
       </div>
 
-      <div class="header-status">
-        <div class="security-badge" title="Sesión Autenticada | Validación Anti-Cruce Activa y Custodia de Datos (Ley 1581)">
-          <i class="fa-solid fa-shield-halved"></i>
-          <span id="user-session-badge">Usuario Activo</span>
-        </div>
-        <span id="current-clock" class="clock-badge"></span>
-        <button id="btn-backup-export" class="btn btn-outline btn-sm" title="Descargar respaldo JSON para despliegue">
-          <i class="fa-solid fa-cloud-arrow-down"></i> <span class="hide-mobile">Respaldo</span>
+      <div class="topbar-right">
+        <button type="button" id="btn-export-json" class="btn btn-outline-light btn-sm" title="Descargar respaldo JSON">
+          <i class="fa-solid fa-download"></i> <span>Respaldo</span>
         </button>
-        <label class="btn btn-outline btn-sm" title="Restaurar respaldo JSON" style="cursor:pointer;">
-          <i class="fa-solid fa-cloud-arrow-up"></i> <span class="hide-mobile">Restaurar</span>
-          <input type="file" id="input-backup-import" accept=".json" class="hidden" />
-        </label>
-        <button id="btn-logout" class="btn btn-danger btn-sm">
-          <i class="fa-solid fa-right-from-bracket"></i> Salir
+        <button type="button" id="btn-import-json" class="btn btn-outline-light btn-sm" title="Restaurar respaldo JSON">
+          <i class="fa-solid fa-upload"></i> <span>Restaurar</span>
+        </button>
+        <input type="file" id="input-import-json" accept=".json" class="hidden" />
+        <button type="button" id="btn-logout" class="btn btn-danger btn-sm" title="Cerrar sesión">
+          <i class="fa-solid fa-power-off"></i> <span>Salir</span>
         </button>
       </div>
     </header>
 
-    <!-- NAVEGACIÓN DE MÓDULOS -->
-    <nav class="main-nav" aria-label="Módulos del sistema">
-      <button class="nav-btn active" data-tab="tab-dashboard">
-        <i class="fa-solid fa-table-cells"></i> Programación Principal
+    <!-- PESTAÑAS DE ZONA (EXCLUSIVO COORDINADOR) -->
+    <div id="zone-tabs-bar" class="zone-bar hidden">
+      <span class="zone-bar-label"><i class="fa-solid fa-map-location-dot"></i> Zona Operativa:</span>
+      <div class="zone-tabs">
+        <button type="button" class="zone-tab active" data-zona="SUBA">SUBA</button>
+        <button type="button" class="zone-tab" data-zona="TABIO">TABIO</button>
+        <button type="button" class="zone-tab" data-zona="NEMOCÓN - SUESCA Y CC">NEMOCÓN - SUESCA Y CC</button>
+      </div>
+    </div>
+
+    <!-- NAVEGACIÓN PRINCIPAL -->
+    <nav class="main-nav">
+      <button type="button" class="nav-tab active" data-tab="dashboard">
+        <i class="fa-solid fa-table-cells"></i> Tablero Principal
       </button>
-      <button class="nav-btn" data-tab="tab-personal">
+      <button type="button" class="nav-tab" data-tab="personal">
         <i class="fa-solid fa-users-gear"></i> Puestos y Colaboradores
       </button>
-      <button class="nav-btn" data-tab="tab-generador">
-        <i class="fa-solid fa-calendar-plus"></i> Generar Programación
+      <button type="button" class="nav-tab" data-tab="generador">
+        <i class="fa-solid fa-wand-magic-sparkles"></i> Generar Programación
       </button>
-      <button class="nav-btn" data-tab="tab-novedades">
-        <i class="fa-solid fa-triangle-exclamation"></i> Registro de Novedades
+      <button type="button" class="nav-tab" data-tab="novedades">
+        <i class="fa-solid fa-file-circle-exclamation"></i> Registro de Novedades
       </button>
-      <button class="nav-btn" data-tab="tab-reporte-individual">
+      <button type="button" class="nav-tab" data-tab="individual">
         <i class="fa-solid fa-calendar-days"></i> Reporte Individual
+      </button>
+      <button type="button" class="nav-tab" data-tab="reportes">
+        <i class="fa-brands fa-whatsapp"></i> Reportes
       </button>
     </nav>
 
-    <!-- CONTENEDOR PRINCIPAL -->
-    <main class="container">
-      <!-- ==================== PESTAÑA 1: PROGRAMACIÓN PRINCIPAL ==================== -->
-      <section id="tab-dashboard" class="tab-content active">
-        <!-- BARRA DE PESTAÑAS DE ZONA -->
-        <div class="zone-switcher-bar" id="zone-switcher-bar">
-          <div class="zone-bar-label">
-            <i class="fa-solid fa-map-location-dot"></i>
-            <span id="zone-bar-title">Zona Operativa Activa:</span>
-          </div>
-          <div id="zone-tabs-container" class="zone-tabs-group"></div>
+    <!-- BARRA DE FILTRO DE PERIODO -->
+    <section id="period-bar" class="period-bar">
+      <div class="period-controls">
+        <div class="filter-item">
+          <label for="filter-year">Año:</label>
+          <select id="filter-year"></select>
         </div>
-
-        <!-- Barra de Filtros de Quincena y Acciones -->
-        <div class="toolbar-card">
-          <div class="filter-group">
-            <label for="filter-year">Año:</label>
-            <select id="filter-year"></select>
-
-            <label for="filter-month">Mes:</label>
-            <select id="filter-month">
-              <option value="0">Enero</option>
-              <option value="1">Febrero</option>
-              <option value="2">Marzo</option>
-              <option value="3">Abril</option>
-              <option value="4">Mayo</option>
-              <option value="5">Junio</option>
-              <option value="6">Julio</option>
-              <option value="7">Agosto</option>
-              <option value="8">Septiembre</option>
-              <option value="9">Octubre</option>
-              <option value="10">Noviembre</option>
-              <option value="11">Diciembre</option>
-            </select>
-
-            <label for="filter-quincena">Quincena:</label>
-            <select id="filter-quincena">
-              <option value="1">1ra Quincena (01 al 15)</option>
-              <option value="2">2da Quincena (16 al fin de mes)</option>
-            </select>
-
-            <button id="btn-current-quincena" class="btn btn-secondary" title="Volver a la quincena actual">
-              <i class="fa-solid fa-rotate-left"></i> Quincena Actual
-            </button>
-          </div>
-
-          <div class="action-group">
-            <button id="btn-clear-highlight" class="btn btn-outline hidden">
-              <i class="fa-solid fa-eraser"></i> Quitar Resaltado
-            </button>
-            <button id="btn-export-excel-general" class="btn btn-success">
-              <i class="fa-solid fa-file-excel"></i> Exportar Zona a Excel
-            </button>
-          </div>
+        <div class="filter-item">
+          <label for="filter-month">Mes:</label>
+          <select id="filter-month">
+            <option value="0">Enero</option>
+            <option value="1">Febrero</option>
+            <option value="2">Marzo</option>
+            <option value="3">Abril</option>
+            <option value="4">Mayo</option>
+            <option value="5">Junio</option>
+            <option value="6">Julio</option>
+            <option value="7">Agosto</option>
+            <option value="8">Septiembre</option>
+            <option value="9">Octubre</option>
+            <option value="10">Noviembre</option>
+            <option value="11">Diciembre</option>
+          </select>
         </div>
-
-        <!-- Leyenda Visual de Colores -->
-        <div class="legend-bar">
-          <span><strong>Convenciones:</strong></span>
-          <span class="legend-item"><i class="swatch color-gris"></i> Gris</span>
-          <span class="legend-item"><i class="swatch color-cian"></i> Cian</span>
-          <span class="legend-item"><i class="swatch color-fucsia"></i> Fucsia</span>
-          <span class="legend-item"><i class="swatch color-disponible"></i> Disponible</span>
-          <span class="legend-item"><i class="swatch color-adicional"></i> Adicional (CC Zona)</span>
-          <span class="legend-item"><i class="swatch color-no-prestado"></i> Servicio No Prestado</span>
-          <span class="legend-hint"><i class="fa-solid fa-lightbulb"></i> Toque o pase el cursor sobre una CC para resaltar su quincena. Toque un turno para editar.</span>
+        <div class="filter-item">
+          <label for="filter-quincena">Quincena:</label>
+          <select id="filter-quincena">
+            <option value="1">1ra Quincena (01 al 15)</option>
+            <option value="2">2da Quincena (16 al fin de mes)</option>
+          </select>
         </div>
+      </div>
 
-        <!-- ALERTA DE TURNOS VACÍOS (Excluye Programación No Convencional) -->
-        <div id="empty-shifts-alert" class="alert-banner alert-danger hidden" role="alert">
-          <div class="alert-header">
-            <i class="fa-solid fa-bell"></i>
-            <strong>ALERTA OPERATIVA: Existen turnos vacíos en puestos de esta zona</strong>
-          </div>
-          <ul id="empty-shifts-list"></ul>
-        </div>
+      <div class="period-actions">
+        <button type="button" id="btn-clear-highlight" class="btn btn-secondary btn-sm hidden">
+          <i class="fa-solid fa-eraser"></i> Quitar resaltado
+        </button>
+        <button type="button" id="btn-export-excel-general" class="btn btn-success btn-sm">
+          <i class="fa-solid fa-file-excel"></i> Exportar Zona a Excel
+        </button>
+      </div>
+    </section>
 
-        <!-- 1. TABLA AL INICIO: PERSONAL EN SERVICIO EN EL TURNO EN CURSO -->
+    <main class="main-content">
+      <!-- ==================== TAB 1: TABLERO PRINCIPAL ==================== -->
+      <section id="tab-dashboard" class="tab-panel active">
+        <div id="empty-shifts-alert" class="alert-banner hidden"></div>
+
         <div class="card section-block">
-          <div class="card-header header-navy">
-            <h2><i class="fa-solid fa-user-shield"></i> Personal en Servicio — Turno en Curso</h2>
-            <span id="active-shift-badge" class="badge badge-light"></span>
+          <div class="section-header">
+            <h2><i class="fa-solid fa-user-shield"></i> Personal en Servicio — Turno en Curso (<span id="active-shift-label">--</span>)</h2>
+            <span id="active-zone-title" class="zone-pill"></span>
           </div>
           <div class="table-responsive">
-            <table class="data-table" id="table-en-servicio">
+            <table class="data-table">
               <thead>
                 <tr>
                   <th>Puesto</th>
-                  <th>Horario</th>
-                  <th>Cédula (CC)</th>
-                  <th>Nombre del Colaborador</th>
+                  <th>Franja</th>
+                  <th>Cédula</th>
+                  <th>Colaborador en Servicio</th>
                   <th>Estado</th>
                 </tr>
               </thead>
@@ -198,66 +193,64 @@
           </div>
         </div>
 
-        <!-- 2. CONTENEDOR DE PROGRAMACIONES SEPARADAS POR PUESTO -->
-        <div id="puestos-programacion-container"></div>
+        <div id="puestos-container"></div>
 
-        <!-- 3. TABLA AL FINAL: CONSOLIDADO DE SERVICIOS ADICIONALES EN LA QUINCENA -->
-        <div class="card section-block">
-          <div class="card-header header-green">
-            <h2><i class="fa-solid fa-plus-circle"></i> Consolidado de Servicios Adicionales en la Quincena</h2>
-            <span id="count-adicionales" class="badge badge-dark">0</span>
+        <div class="two-col-grid">
+          <div class="card section-block">
+            <div class="section-header header-green">
+              <h2><i class="fa-solid fa-circle-plus"></i> Consolidado de Servicios Adicionales (Quincena)</h2>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Puesto</th>
+                    <th>Turno</th>
+                    <th>CC</th>
+                    <th>Nombre</th>
+                    <th>Observación</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-consolidado-adicionales"></tbody>
+              </table>
+            </div>
           </div>
-          <div class="table-responsive">
-            <table class="data-table" id="table-consolidado-adicionales">
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th>Puesto</th>
-                  <th>Turno</th>
-                  <th># identificación</th>
-                  <th>Nombre y apellidos</th>
-                  <th>Motivo</th>
-                </tr>
-              </thead>
-              <tbody id="tbody-consolidado-adicionales"></tbody>
-            </table>
-          </div>
-        </div>
 
-        <!-- 4. TABLA AL FINAL: CONSOLIDADO DE SERVICIOS NO PRESTADOS -->
-        <div class="card section-block">
-          <div class="card-header header-red">
-            <h2><i class="fa-solid fa-ban"></i> Consolidado de Servicios No Prestados en la Quincena</h2>
-            <span id="count-no-prestados" class="badge badge-light">0</span>
-          </div>
-          <div class="table-responsive">
-            <table class="data-table" id="table-consolidado-no-prestados">
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th>Puesto</th>
-                  <th>Turno</th>
-                  <th>Observación</th>
-                </tr>
-              </thead>
-              <tbody id="tbody-consolidado-no-prestados"></tbody>
-            </table>
+          <div class="card section-block">
+            <div class="section-header header-red">
+              <h2><i class="fa-solid fa-circle-xmark"></i> Consolidado de Servicios No Prestados (Quincena)</h2>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Puesto</th>
+                    <th>Turno</th>
+                    <th>CC</th>
+                    <th>Nombre</th>
+                    <th>Observación</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-consolidado-no-prestados"></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- ==================== PESTAÑA 2: PUESTOS Y COLABORADORES ==================== -->
-      <section id="tab-personal" class="tab-content">
-        <div class="two-col-layout">
-          <!-- CRUD Puestos -->
-          <div class="card">
-            <div class="card-header header-navy">
-              <h2 id="form-puesto-title"><i class="fa-solid fa-building-shield"></i> Crear / Editar Puesto</h2>
+      <!-- ==================== TAB 2: PUESTOS Y COLABORADORES ==================== -->
+      <section id="tab-personal" class="tab-panel">
+        <div class="two-col-grid">
+          <div class="card section-block">
+            <div class="section-header">
+              <h2><i class="fa-solid fa-building-shield"></i> <span id="puesto-form-title">Crear Puesto Operativo</span></h2>
             </div>
-            <form id="form-puesto" class="form-grid">
+            <form id="form-puesto" class="form-grid" style="padding: 14px;">
               <input type="hidden" id="puesto-edit-id" />
               <div class="form-group">
-                <label for="puesto-zona">Zona *</label>
+                <label for="puesto-zona">Zona Operativa *</label>
                 <select id="puesto-zona" required>
                   <option value="SUBA">SUBA</option>
                   <option value="TABIO">TABIO</option>
@@ -270,33 +263,31 @@
               </div>
               <div class="form-group">
                 <label for="puesto-nombre">Nombre del Puesto *</label>
-                <input type="text" id="puesto-nombre" placeholder="Ej: SUNSHINE - SUPERVISOR MOTORIZADO" required />
+                <input type="text" id="puesto-nombre" placeholder="Ej: PORTERÍA #1" required />
               </div>
               <div class="form-group">
-                <label for="puesto-tipo">Tipo de Programación *</label>
+                <label for="puesto-tipo">Esquema de Programación *</label>
                 <select id="puesto-tipo" required>
-                  <option value="2x2x2">Regular — Ciclo 2x2x2 </option>
-                  <option value="5x2">Regular — Ciclo 5x2</option>
+                  <option value="2x2x2">2x2x2 (2 Día, 2 Noche, 2 Descanso)</option>
+                  <option value="5x2">5x2 (Lunes a Viernes)</option>
                   <option value="NO_CONVENCIONAL_12H">Programación No Convencional (12 Horas)</option>
-                  <option value="NO_CONVENCIONAL_CUSTOM">Programación No Convencional (Diferente a 12 Horas)</option>
+                  <option value="NO_CONVENCIONAL_VARIABLE">Programación No Convencional (Diferente a 12 Horas)</option>
                 </select>
               </div>
-              <div class="btn-row">
-                <button type="submit" class="btn btn-primary">
-                  <i class="fa-solid fa-floppy-disk"></i> Guardar Puesto
-                </button>
-                <button type="button" id="btn-cancel-puesto" class="btn btn-outline hidden">Cancelar Edición</button>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="btn-save-puesto">Guardar Puesto</button>
+                <button type="button" class="btn btn-secondary hidden" id="btn-cancel-edit-puesto">Cancelar Edición</button>
               </div>
             </form>
 
-            <div class="table-responsive mt-1">
+            <div class="table-responsive" style="padding: 0 14px 14px;">
               <table class="data-table">
                 <thead>
                   <tr>
                     <th>Zona</th>
                     <th>Código</th>
-                    <th>Nombre del Puesto</th>
-                    <th>Tipo</th>
+                    <th>Puesto</th>
+                    <th>Esquema</th>
                     <th>Acciones</th>
                   </tr>
                 </thead>
@@ -305,27 +296,25 @@
             </div>
           </div>
 
-          <!-- CRUD Colaboradores (Cargo con lista desplegable de 3 opciones) -->
-          <div class="card">
-            <div class="card-header header-navy">
-              <h2 id="form-colab-title"><i class="fa-solid fa-id-card"></i> Registrar / Editar Colaborador</h2>
+          <div class="card section-block">
+            <div class="section-header">
+              <h2><i class="fa-solid fa-user-plus"></i> Registrar Colaborador</h2>
             </div>
-            <form id="form-colaborador" class="form-grid">
-              <input type="hidden" id="colab-edit-id" />
+            <form id="form-colaborador" class="form-grid" style="padding: 14px;">
               <div class="form-group">
-                <label for="colab-cc">Cédula de Ciudadanía (CC) *</label>
-                <input type="text" id="colab-cc" placeholder="Ej: 1000000011" required pattern="[0-9]{5,15}" />
+                <label for="colab-cc">Cédula (CC) *</label>
+                <input type="text" id="colab-cc" placeholder="Número de documento" required />
               </div>
               <div class="form-group">
                 <label for="colab-nombre">Nombre Completo *</label>
-                <input type="text" id="colab-nombre" placeholder="Nombre y Apellidos" required />
+                <input type="text" id="colab-nombre" placeholder="Nombres y apellidos" required />
               </div>
               <div class="form-group">
                 <label for="colab-cargo">Cargo *</label>
                 <select id="colab-cargo" required>
-                  <option value="VIGILANTE">Vigilante</option>
-                  <option value="OPERADOR DE MEDIOS TECNOLÓGICOS">Operador de medios tecnológicos</option>
-                  <option value="SUPERVISOR">Supervisor</option>
+                  <option value="Vigilante">Vigilante</option>
+                  <option value="Operador de medios tecnológicos">Operador de medios tecnológicos</option>
+                  <option value="Supervisor">Supervisor</option>
                 </select>
               </div>
               <div class="form-group">
@@ -333,26 +322,41 @@
                 <select id="colab-puesto" required></select>
               </div>
               <div class="form-group">
-                <label for="colab-color">Color en Programación *</label>
+                <label for="colab-color">Color / Tripleta *</label>
                 <select id="colab-color" required>
-                  <option value="gris">Gris</option>
-                  <option value="cian">Cian</option>
-                  <option value="fucsia">Fucsia</option>
+                  <option value="gris">Gris (1° Tripleta)</option>
+                  <option value="fucsia">Fucsia (2° Tripleta)</option>
+                  <option value="cian">Cian (3° Tripleta)</option>
                 </select>
               </div>
               <div class="form-group">
-                <label for="colab-fecha-ingreso">Fecha de Inicio (Opcional / Empalme por Retiro)</label>
-                <input type="date" id="colab-fecha-ingreso" />
+                <label for="colab-ingreso">Fecha de Ingreso (Opcional)</label>
+                <input type="date" id="colab-ingreso" />
               </div>
-              <div class="btn-row">
-                <button type="submit" class="btn btn-primary">
-                  <i class="fa-solid fa-floppy-disk"></i> Guardar Colaborador
-                </button>
-                <button type="button" id="btn-cancel-colab" class="btn btn-outline hidden">Cancelar Edición</button>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Guardar Colaborador</button>
               </div>
             </form>
 
-            <!-- INTERCAMBIO DE TRIPLETA / COLOR ENTRE DOS COLABORADORES -->
+            <div class="table-responsive" style="padding: 0 14px 14px;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>CC</th>
+                    <th>Nombre</th>
+                    <th>Cargo</th>
+                    <th>Puesto</th>
+                    <th>Color</th>
+                    <th>Estado</th>
+                    <th>Acción</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-colaboradores"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
         <div class="card section-block" style="margin-top: 16px;">
           <div class="section-header">
             <h2><i class="fa-solid fa-arrows-rotate"></i> Intercambiar Tripleta (Color) entre Dos Colaboradores</h2>
@@ -377,386 +381,294 @@
             </div>
           </form>
         </div>
+      </section>
 
+      <!-- ==================== TAB 3: GENERADOR DE PROGRAMACIÓN ==================== -->
+      <section id="tab-generador" class="tab-panel">
+        <div class="card section-block">
+          <div class="section-header">
+            <h2><i class="fa-solid fa-gears"></i> Generador Automático de Malla Quincenal</h2>
+          </div>
+          <div style="padding: 16px;">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="gen-puesto">Seleccione el Puesto *</label>
+                <select id="gen-puesto"></select>
+              </div>
+              <div class="form-group">
+                <label for="gen-modo-ciclo">Modalidad de Inicio de Ciclo *</label>
+                <select id="gen-modo-ciclo">
+                  <option value="CONTINUAR">Continuar secuencia de la quincena anterior</option>
+                  <option value="MANUAL">Elegir día de inicio del ciclo de cada colaborador</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="gen-ciclos-container" class="ciclos-box"></div>
+
+            <div style="margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap;">
+              <button type="button" id="btn-generar-malla" class="btn btn-primary">
+                <i class="fa-solid fa-play"></i> Generar Programación de la Quincena
+              </button>
+            </div>
           </div>
         </div>
+      </section>
 
-        <!-- Listado General de Colaboradores -->
-        <div class="card mt-1">
-          <div class="card-header header-navy">
-            <h2><i class="fa-solid fa-users"></i> Directorio de Colaboradores</h2>
+      <!-- ==================== TAB 4: REGISTRO Y EDICIÓN DE NOVEDADES ==================== -->
+      <section id="tab-novedades" class="tab-panel">
+        <div class="card section-block">
+          <div class="section-header">
+            <h2><i class="fa-solid fa-file-medical"></i> Registrar Novedad Operativa</h2>
+          </div>
+          <form id="form-novedad" class="form-grid" style="padding: 16px;">
+            <div class="form-group">
+              <label for="nov-cc">Colaborador *</label>
+              <select id="nov-cc" required></select>
+              <small id="nov-colab-info" class="helper-text"></small>
+            </div>
+            <div class="form-group">
+              <label for="nov-tipo">Tipo de Novedad *</label>
+              <select id="nov-tipo" required>
+                <option value="">-- Seleccione tipo de novedad --</option>
+                <option value="Sanción">Sanción</option>
+                <option value="Vacaciones">Vacaciones</option>
+                <option value="Retiro">Retiro (Renuncia, despido o fin de contrato)</option>
+                <option value="Ausencia">Ausencia</option>
+                <option value="Permiso no remunerado">Permiso no remunerado</option>
+                <option value="Permiso remunerado">Permiso remunerado</option>
+                <option value="Licencia luto">Licencia luto</option>
+                <option value="Licencia maternidad y/o paternidad">Licencia maternidad y/o paternidad</option>
+                <option value="Incapacidad">Incapacidad</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="nov-turno">Turno Afectado</label>
+              <select id="nov-turno">
+                <option value="AUTO">Automático (Detectar de la programación del puesto)</option>
+                <option value="06:00 - 18:00">Diurno (06:00 - 18:00)</option>
+                <option value="18:00 - 06:00">Nocturno (18:00 - 06:00)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="nov-fecha-inicio">Fecha Inicio *</label>
+              <input type="date" id="nov-fecha-inicio" required />
+            </div>
+            <div class="form-group">
+              <label for="nov-fecha-fin">Fecha Fin *</label>
+              <input type="date" id="nov-fecha-fin" required />
+            </div>
+            <div class="form-group">
+              <label for="nov-observacion">Observación (Opcional)</label>
+              <input type="text" id="nov-observacion" placeholder="Detalle opcional de la novedad" />
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">
+                <i class="fa-solid fa-floppy-disk"></i> Registrar Novedad
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card section-block" style="margin-top: 16px;">
+          <div class="section-header">
+            <h2><i class="fa-solid fa-list-check"></i> Historial de Novedades Registradas (Editar / Borrar)</h2>
           </div>
           <div class="table-responsive">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Zona</th>
+                  <th>Fecha / Rango</th>
+                  <th>Turno</th>
+                  <th>Zona / Puesto</th>
                   <th>CC</th>
-                  <th>Nombre Completo</th>
-                  <th>Cargo</th>
-                  <th>Puesto Asignado</th>
-                  <th>Color</th>
-                  <th>Estado</th>
+                  <th>Colaborador</th>
+                  <th>Tipo</th>
+                  <th>Observación</th>
                   <th>Acciones</th>
                 </tr>
               </thead>
-              <tbody id="tbody-colaboradores"></tbody>
+              <tbody id="tbody-historial-novedades"></tbody>
             </table>
           </div>
         </div>
       </section>
 
-      <!-- ==================== PESTAÑA 3: GENERAR PROGRAMACIÓN ==================== -->
-      <section id="tab-generador" class="tab-content">
-        <div class="two-col-layout">
-          <!-- Generación Automática (Continuidad de quincena anterior vs Día inicial por colaborador) -->
-          <div class="card">
-            <div class="card-header header-navy">
-              <h2><i class="fa-solid fa-wand-magic-sparkles"></i> Generación Automática </h2>
+      <!-- ==================== TAB 5: REPORTE INDIVIDUAL ==================== -->
+      <section id="tab-individual" class="tab-panel">
+        <div class="card section-block">
+          <div class="section-header">
+            <h2><i class="fa-solid fa-calendar-check"></i> Reporte Individual de Turnos (Tipo Calendario)</h2>
+          </div>
+          <div class="form-grid" style="padding: 16px;">
+            <div class="form-group">
+              <label for="ind-colaborador">Seleccione Colaborador *</label>
+              <select id="ind-colaborador"></select>
             </div>
-            <form id="form-generar-auto" class="form-grid">
-              <div class="form-group">
-                <label for="gen-puesto">Seleccionar Puesto Regular *</label>
-                <select id="gen-puesto" required></select>
-              </div>
-              <div class="form-row-3">
-                <div class="form-group">
-                  <label for="gen-year">Año *</label>
-                  <select id="gen-year" required></select>
-                </div>
-                <div class="form-group">
-                  <label for="gen-month">Mes *</label>
-                  <select id="gen-month" required>
-                    <option value="0">Enero</option>
-                    <option value="1">Febrero</option>
-                    <option value="2">Marzo</option>
-                    <option value="3">Abril</option>
-                    <option value="4">Mayo</option>
-                    <option value="5">Junio</option>
-                    <option value="6">Julio</option>
-                    <option value="7">Agosto</option>
-                    <option value="8">Septiembre</option>
-                    <option value="9">Octubre</option>
-                    <option value="10">Noviembre</option>
-                    <option value="11">Diciembre</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label for="gen-quincena">Quincena *</label>
-                  <select id="gen-quincena" required>
-                    <option value="1">1ra Quincena (01-15)</option>
-                    <option value="2">2da Quincena (16-Fin)</option>
-                  </select>
-                </div>
-              </div>
-              <div class="form-group">
-                <label for="gen-ciclo">Ciclo de Rotación *</label>
-                <select id="gen-ciclo" required>
-                  <option value="2x2x2">Ciclo 2x2x2</option>
-                  <option value="5x2">Ciclo 5x2</option>
-                </select>
-              </div>
-
-              <!-- Opción de Continuidad vs Selección Manual de Inicio de Ciclo -->
-              <div class="form-group">
-                <label for="gen-modo-ciclo">Modo de Secuencia del Ciclo *</label>
-                <select id="gen-modo-ciclo" required>
-                  <option value="CONTINUAR">Opción 1: Continuar secuencia de la quincena anterior</option>
-                  <option value="MANUAL_CICLO">Opción 2: Elegir día del ciclo en que inicia cada colaborador</option>
-                </select>
-                <small id="gen-continuidad-status" class="helper-text"></small>
-              </div>
-
-              <!-- Panel de selección manual de día de inicio por colaborador -->
-              <div id="cycle-start-panel" class="cycle-start-panel hidden">
-                <label class="cycle-panel-title">
-                  <i class="fa-solid fa-play"></i> Día del ciclo con el que inicia la quincena cada colaborador:
-                </label>
-                <div id="gen-colabs-cycle-list" class="cycle-colabs-list"></div>
-              </div>
-
-              <button type="submit" class="btn btn-primary">
-                <i class="fa-solid fa-gears"></i> Generar Programación
+            <div class="form-group">
+              <label for="ind-quincena">Periodo a Visualizar</label>
+              <select id="ind-quincena">
+                <option value="ALL">Mes Completo</option>
+                <option value="1">1ra Quincena (01 al 15)</option>
+                <option value="2">2da Quincena (16 al fin de mes)</option>
+              </select>
+            </div>
+            <div class="form-group" style="display:flex; align-items:flex-end; gap:8px;">
+              <button type="button" id="btn-export-ind-excel" class="btn btn-success btn-sm">
+                <i class="fa-solid fa-file-excel"></i> Excel
               </button>
-            </form>
+              <button type="button" id="btn-export-ind-pdf" class="btn btn-danger btn-sm">
+                <i class="fa-solid fa-file-pdf"></i> PDF Completo
+              </button>
+            </div>
           </div>
 
-          <!-- Programación No Convencional -->
-          <div class="card">
-            <div class="card-header header-navy">
-              <h2><i class="fa-solid fa-clock"></i> Asignación — Programación No Convencional</h2>
-            </div>
-            <form id="form-generar-manual" class="form-grid">
-              <div class="form-group">
-                <label for="man-puesto">Puesto de Programación No Convencional *</label>
-                <select id="man-puesto" required></select>
-                <small id="man-puesto-mode-hint" class="helper-text"></small>
-              </div>
-
-              <div class="form-group">
-                <label for="man-fecha">Fecha del Servicio *</label>
-                <input type="date" id="man-fecha" required />
-              </div>
-
-              <div class="form-group">
-                <label for="man-fila-malla">Turno (Diurno, Nocturno o Descanso) *</label>
-                <select id="man-fila-malla" required>
-                  <option value="06:00 - 18:00">Diurno (06:00 - 18:00)</option>
-                  <option value="18:00 - 06:00">Nocturno (18:00 - 06:00)</option>
-                  <option value="DESCANSO">Descanso</option>
-                </select>
-              </div>
-
-              <div id="custom-hours-group" class="form-row-2 hidden">
-                <div class="form-group">
-                  <label for="man-hora-inicio">Hora de Inicio del Turno *</label>
-                  <input type="time" id="man-hora-inicio" value="08:00" />
-                </div>
-                <div class="form-group">
-                  <label for="man-hora-fin">Hora de Finalización del Turno *</label>
-                  <input type="time" id="man-hora-fin" value="16:00" />
-                </div>
-              </div>
-
-              <div class="form-group">
-                <label for="man-cc">Colaborador Asignado (CC) *</label>
-                <select id="man-cc" required></select>
-              </div>
-
-              <button type="submit" class="btn btn-success">
-                <i class="fa-solid fa-calendar-check"></i> Asignar Turno No Convencional
-              </button>
-            </form>
-          </div>
+          <div id="individual-calendar-printable" class="calendar-print-wrapper"></div>
         </div>
       </section>
 
-      <!-- ==================== PESTAÑA 4: REGISTRO DE NOVEDADES ==================== -->
-      <section id="tab-novedades" class="tab-content">
-        <div class="two-col-layout">
-          <div class="card">
-            <div class="card-header header-red">
-              <h2><i class="fa-solid fa-file-medical"></i> Registrar Novedad Operativa</h2>
+      <!-- ==================== TAB 6: REPORTES WHATSAPP CLIENTE ==================== -->
+      <section id="tab-reportes" class="tab-panel">
+        <div class="card section-block">
+          <div class="section-header">
+            <h2><i class="fa-brands fa-whatsapp"></i> Reportes Operativos Automáticos (2 Horas Antes del Siguiente Turno)</h2>
+            <div class="reportes-toolbar">
+              <label for="rep-fecha-ref" style="font-size: 0.85rem; font-weight: 600;">Fecha:</label>
+              <input type="date" id="rep-fecha-ref" class="input-sm" />
+              <button type="button" id="btn-refresh-reportes" class="btn btn-primary btn-sm">
+                <i class="fa-solid fa-rotate"></i> Actualizar
+              </button>
             </div>
-            <form id="form-novedad" class="form-grid">
-              <div class="form-group">
-                <label for="nov-cc">Cédula del Colaborador (CC) *</label>
-                <input type="text" id="nov-cc" list="datalist-colaboradores" placeholder="Digite o seleccione CC" required />
-                <datalist id="datalist-colaboradores"></datalist>
-                <small id="nov-colab-info" class="helper-text"></small>
-              </div>
+          </div>
 
-              <div class="form-group">
-                <label for="nov-tipo">Tipo de Novedad *</label>
-                <select id="nov-tipo" required>
-                  <option value="">-- Seleccione tipo de novedad --</option>
-                  <option value="Sanción">Sanción</option>
-                  <option value="Vacaciones">Vacaciones</option>
-                  <option value="Retiro">Retiro (Renuncia, traslado o fin de contrato)</option>
-                  <option value="Ausencia">Ausencia</option>
-                  <option value="Permiso no remunerado">Permiso no remunerado</option>
-                  <option value="Permiso remunerado">Permiso remunerado</option>
-                  <option value="Licencia luto">Licencia luto</option>
-                  <option value="Licencia maternidad y/o paternidad">Licencia maternidad y/o paternidad</option>
-                  <option value="Incapacidad">Incapacidad</option>
-                </select>
+          <div class="reportes-grid" style="padding: 16px;">
+            <!-- TARJETA 1: PERSONAL EN SERVICIO -->
+            <article class="report-card" id="card-reporte-servicio">
+              <div class="report-card-header">
+                <div>
+                  <h3><i class="fa-solid fa-user-shield"></i> 1. Personal en Servicio</h3>
+                  <small>Actualización automática 2h antes (04:00 / 16:00)</small>
+                </div>
+                <button type="button" class="btn-copy-report" data-target="rep-text-servicio" title="Copiar reporte">
+                  <i class="fa-regular fa-copy"></i> <span>Copiar</span>
+                </button>
               </div>
-
-              <div class="form-group">
-                <label for="nov-turno">Turno Afectado</label>
-                <select id="nov-turno">
-                  <option value="AUTO">Automático (Detectar de la programación del puesto)</option>
+              <div class="report-card-meta">
+                <span id="rep-servicio-status-badge" class="omt-badge"></span>
+              </div>
+              <div class="report-card-controls">
+                <label for="rep-servicio-jornada">Jornada:</label>
+                <select id="rep-servicio-jornada">
+                  <option value="AUTO">Automático (2h antes del turno)</option>
                   <option value="06:00 - 18:00">Diurno (06:00 - 18:00)</option>
                   <option value="18:00 - 06:00">Nocturno (18:00 - 06:00)</option>
                 </select>
               </div>
+              <pre id="rep-text-servicio" class="report-preview-box"></pre>
+            </article>
 
-              <div class="form-row-2">
-                <div class="form-group">
-                  <label for="nov-fecha-inicio">Fecha de Inicio (o Retiro) *</label>
-                  <input type="date" id="nov-fecha-inicio" required />
+            <!-- TARJETA 2: OMTS SIGUIENTE TURNO (SOLO NEMOCÓN - SUESCA Y CC) -->
+            <article class="report-card" id="card-reporte-omt">
+              <div class="report-card-header">
+                <div>
+                  <h3><i class="fa-solid fa-desktop"></i> 2. OMTS Siguiente Turno</h3>
+                  <small>Actualización automática 2h antes (04:00 / 16:00)</small>
                 </div>
+                <button type="button" class="btn-copy-report" data-target="rep-text-omt" title="Copiar reporte">
+                  <i class="fa-regular fa-copy"></i> <span>Copiar</span>
+                </button>
+              </div>
+              <div class="report-card-meta">
+                <span id="rep-omt-status-badge" class="omt-badge"></span>
+              </div>
+              <div class="report-card-controls">
+                <label for="rep-omt-jornada">Jornada:</label>
+                <select id="rep-omt-jornada">
+                  <option value="AUTO">Automático (2h antes del turno)</option>
+                  <option value="06:00 - 18:00">Diurno (06:00 - 18:00)</option>
+                  <option value="18:00 - 06:00">Nocturno (18:00 - 06:00)</option>
+                </select>
+              </div>
+              <pre id="rep-text-omt" class="report-preview-box"></pre>
+            </article>
 
-                <div class="form-group">
-                  <label for="nov-fecha-fin">Fecha Final (Mayor a 1 día)</label>
-                  <input type="date" id="nov-fecha-fin" />
+            <!-- TARJETA 3: CAMBIO DE TURNO SUPERVISORES -->
+            <article class="report-card" id="card-reporte-supervisores">
+              <div class="report-card-header">
+                <div>
+                  <h3><i class="fa-solid fa-people-arrows"></i> 3. Cambio de Turno Supervisores</h3>
+                  <small>Actualización automática 2h antes (04:00 / 16:00)</small>
                 </div>
+                <button type="button" class="btn-copy-report" data-target="rep-text-supervisores" title="Copiar reporte">
+                  <i class="fa-regular fa-copy"></i> <span>Copiar</span>
+                </button>
               </div>
-
-              <div class="form-group">
-                <label for="nov-observacion">Observación (Opcional)</label>
-                <textarea id="nov-observacion" rows="3" placeholder="Opcional"></textarea>
+              <div class="report-card-meta">
+                <span id="rep-sup-status-badge" class="omt-badge"></span>
               </div>
-
-              <button type="submit" class="btn btn-danger">
-                <i class="fa-solid fa-paper-plane"></i> Registrar Novedad en Programación
-              </button>
-            </form>
-          </div>
-
-          <div class="card">
-            <div class="card-header header-navy">
-              <h2><i class="fa-solid fa-list-check"></i> Historial de Novedades Registradas</h2>
-            </div>
-            <div class="table-responsive">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Fecha / Rango</th>
-                    <th>Turno</th>
-                    <th>Zona / Puesto</th>
-                    <th>CC</th>
-                    <th>Colaborador</th>
-                    <th>Tipo</th>
-                    <th>Observación</th>
-                    <th>Acción</th>
-                  </tr>
-                </thead>
-                <tbody id="tbody-historial-novedades"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ==================== PESTAÑA 5: REPORTE INDIVIDUAL (CALENDARIO) ==================== -->
-      <section id="tab-reporte-individual" class="tab-content">
-        <div class="toolbar-card">
-          <div class="filter-group">
-            <label for="rep-colab">Colaborador:</label>
-            <select id="rep-colab"></select>
-
-            <label for="rep-year">Año:</label>
-            <select id="rep-year"></select>
-
-            <label for="rep-month">Mes:</label>
-            <select id="rep-month">
-              <option value="0">Enero</option>
-              <option value="1">Febrero</option>
-              <option value="2">Marzo</option>
-              <option value="3">Abril</option>
-              <option value="4">Mayo</option>
-              <option value="5">Junio</option>
-              <option value="6">Julio</option>
-              <option value="7">Agosto</option>
-              <option value="8">Septiembre</option>
-              <option value="9">Octubre</option>
-              <option value="10">Noviembre</option>
-              <option value="11">Diciembre</option>
-            </select>
-
-            <label for="rep-quincena">Periodo:</label>
-            <select id="rep-quincena">
-              <option value="ALL" selected>Mes Completo (01 al fin de mes)</option>
-              <option value="1">1ra Quincena (01 al 15)</option>
-              <option value="2">2da Quincena (16 al fin de mes)</option>
-            </select>
-          </div>
-
-          <div class="action-group">
-            <button id="btn-export-ind-excel" class="btn btn-success">
-              <i class="fa-solid fa-file-excel"></i> Exportar Calendario Excel
-            </button>
-          </div>
-        </div>
-
-        <!-- Área imprimible del Calendario Individual -->
-        <div id="individual-calendar-printable" class="card section-block">
-          <div class="card-header header-navy">
-            <h2><i class="fa-solid fa-calendar-week"></i> Reporte Individual de Turnos — Formato Calendario</h2>
-            <span id="rep-periodo-label" class="badge badge-light"></span>
-          </div>
-          <div id="rep-employee-summary" class="employee-summary-box"></div>
-          <div class="calendar-legend-strip">
-            <span class="legend-item"><i class="swatch cal-turno-diurno"></i> Turno Diurno (Amarillo)</span>
-            <span class="legend-item"><i class="swatch cal-turno-nocturno"></i> Turno Nocturno (Gris)</span>
-            <span class="legend-item"><i class="swatch cal-turno-adicional"></i> Turno Adicional (Verde)</span>
-            <span class="legend-item"><i class="swatch cal-turno-descanso"></i> Descanso (Blanco)</span>
-          </div>
-          <div class="table-responsive">
-            <div id="individual-calendar-grid" class="calendar-grid-container"></div>
+              <div class="report-card-controls">
+                <label for="rep-sup-relevo">Relevo:</label>
+                <select id="rep-sup-relevo">
+                  <option value="AUTO">Automático (2h antes del turno)</option>
+                  <option value="05:30">05:30 (Saliente Nocturno / Entrante Diurno)</option>
+                  <option value="17:30">17:30 (Saliente Diurno / Entrante Nocturno)</option>
+                </select>
+              </div>
+              <pre id="rep-text-supervisores" class="report-preview-box"></pre>
+            </article>
           </div>
         </div>
       </section>
     </main>
-    <footer class="app-footer">
-  <div class="footer-content">
-    <div class="footer-left">
-      <span class="footer-brand">&copy; 2026</span>
-      <span class="footer-sep">&bull;</span>
-      <span>Todos los derechos reservados.</span>
-    </div>
-    <div class="footer-right">
-      <span>Diseño y desarrollo: <strong>Wilson Herrera Lara</strong></span>
-      <span class="footer-badge">Ing. de Software &mdash; UCompensar</span>
-    </div>
-  </div>
-</footer>
   </div>
 
-  <!-- ==================== MODAL: EDICIÓN DE CELDA DE TURNO ==================== -->
-  <div id="modal-edit-shift" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="modal-card">
+  <!-- MODAL EDICIÓN DE CELDA DE TURNO -->
+  <div id="modal-edit-shift" class="modal-backdrop hidden">
+    <div class="modal-box">
       <div class="modal-header">
         <h3><i class="fa-solid fa-pen-to-square"></i> Editar Asignación de Turno</h3>
-        <button id="btn-close-modal" class="close-btn" aria-label="Cerrar">&times;</button>
+        <button type="button" id="btn-close-modal" class="modal-close">&times;</button>
       </div>
-      <div class="modal-body">
+      <form id="form-edit-shift" class="modal-body">
         <p id="modal-shift-info" class="modal-subtitle"></p>
-        <form id="form-edit-shift" class="form-grid">
+
+        <div class="form-group">
+          <label for="edit-shift-estado">Tipo de Asignación *</label>
+          <select id="edit-shift-estado" required>
+            <option value="TITULAR">Colaborador Titular del Puesto</option>
+            <option value="DISPONIBLE">Disponible (Relevo de zona)</option>
+            <option value="ADICIONAL">Turno Adicional</option>
+            <option value="NO_PRESTADO">Servicio No Prestado</option>
+            <option value="VACIO">Dejar Vacío / En Blanco</option>
+          </select>
+        </div>
+
+        <div id="group-edit-colab" class="form-group">
+          <label for="edit-shift-cc">Seleccionar Colaborador *</label>
+          <select id="edit-shift-cc"></select>
+        </div>
+
+        <div id="group-edit-disponible" class="hidden">
           <div class="form-group">
-            <label for="edit-shift-estado">Tipo de Asignación / Cobertura *</label>
-            <select id="edit-shift-estado" required>
-              <option value="TITULAR">Titular del Puesto (Gris / Cian / Fucsia)</option>
-              <option value="DISPONIBLE">Disponible (Fondo Blanco)</option>
-              <option value="ADICIONAL">Turno Adicional (Fondo Verde Claro — Otro Colaborador del contrato)</option>
-              <option value="NO_PRESTADO">Servicio No Prestado (Fondo Rojo — Sin Cobertura)</option>
-              <option value="VACIO">Dejar Turno Vacío / En Blanco</option>
-            </select>
+            <label for="edit-disp-cc">Cédula (CC) del Disponible *</label>
+            <input type="text" id="edit-disp-cc" placeholder="Ej: 1072661890" />
           </div>
-
-          <!-- Colaboradores asignados exclusivamente a este puesto -->
-          <div class="form-group" id="group-edit-titular">
-            <label for="edit-shift-titular-cc">Seleccionar Colaborador Asignado a este Puesto *</label>
-            <select id="edit-shift-titular-cc"></select>
-          </div>
-
-          <!-- Datos del Disponible (Cédula y Nombre) -->
-          <div id="group-edit-disponible" class="form-row-2 hidden">
-            <div class="form-group">
-              <label for="edit-disp-cc">Cédula del Disponible (CC) *</label>
-              <input type="text" id="edit-disp-cc" placeholder="Ej: 1000000099" pattern="[0-9]{5,15}" />
-            </div>
-            <div class="form-group">
-              <label for="edit-disp-nombre">Nombre del Disponible *</label>
-              <input type="text" id="edit-disp-nombre" placeholder="Nombre y Apellidos" />
-            </div>
-          </div>
-
-          <!-- Colaborador Adicional de Zona -->
-          <div class="form-group hidden" id="group-edit-adicional">
-            <label for="edit-shift-adicional-cc">CC del Colaborador de Zona que Cubre (Adicional) *</label>
-            <select id="edit-shift-adicional-cc"></select>
-          </div>
-
-          <!-- Horas personalizadas si el puesto es No Convencional Diferente a 12 Horas -->
-          <div id="group-edit-custom-hours" class="form-row-2 hidden">
-            <div class="form-group">
-              <label for="edit-hora-inicio">Hora Inicio</label>
-              <input type="time" id="edit-hora-inicio" value="08:00" />
-            </div>
-            <div class="form-group">
-              <label for="edit-hora-fin">Hora Finalización</label>
-              <input type="time" id="edit-hora-fin" value="16:00" />
-            </div>
-          </div>
-
           <div class="form-group">
-            <label for="edit-shift-nota">Observación (Opcional)</label>
-            <input type="text" id="edit-shift-nota" placeholder="Ej: Cubre incapacidad / Apoyo de zona" />
+            <label for="edit-disp-nombre">Nombre del Disponible *</label>
+            <input type="text" id="edit-disp-nombre" placeholder="Nombres y apellidos del disponible" />
           </div>
+        </div>
 
-          <!-- ALERTA DE CONTINUIDAD DE TURNO ADICIONAL -->
+        <div id="group-edit-horario-custom" class="form-group hidden">
+          <label for="edit-shift-horario">Horario Personalizado (Ej: 07:00 - 15:00)</label>
+          <input type="text" id="edit-shift-horario" placeholder="HH:MM - HH:MM" />
+        </div>
+
+        <div class="form-group">
+          <label for="edit-shift-nota">Nota / Observación</label>
+          <input type="text" id="edit-shift-nota" placeholder="Opcional" />
+        </div>
+
         <div id="adicional-continuity-alert" class="continuity-alert-box hidden">
           <div class="continuity-alert-title">
             <i class="fa-solid fa-triangle-exclamation"></i> Alerta: Turno Adicional Continuo a Otro Turno
@@ -772,25 +684,76 @@
           </div>
         </div>
 
-          <div class="btn-row">
-            <button type="submit" class="btn btn-primary">Aplicar Cambio</button>
-            <button type="button" id="btn-cancel-modal" class="btn btn-outline">Cancelar</button>
-          </div>
-        </form>
-      </div>
+        <div id="modal-default-actions" class="modal-footer">
+          <button type="button" id="btn-cancel-modal" class="btn btn-secondary">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar Cambio</button>
+        </div>
+      </form>
     </div>
   </div>
 
-  <!-- Firebase Realtime Database (SDK Compat) -->
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <!-- MODAL EDICIÓN DE NOVEDAD -->
+  <div id="modal-edit-novedad" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-file-pen"></i> Editar Novedad Operativa</h3>
+        <button type="button" id="btn-close-modal-nov" class="modal-close">&times;</button>
+      </div>
+      <form id="form-edit-novedad" class="modal-body">
+        <input type="hidden" id="edit-nov-id" />
+        <p id="edit-nov-colab-label" class="modal-subtitle"></p>
 
-  <!-- Scripts de la aplicación -->
-  <script src="JS/holidays.js"></script>
-  <script src="JS/storage.js"></script>
-  <script src="JS/scheduler.js"></script>
-  <script src="JS/reports.js"></script>
-  <script src="JS/app.js"></script>
+        <div class="form-group">
+          <label for="edit-nov-tipo">Tipo de Novedad *</label>
+          <select id="edit-nov-tipo" required>
+            <option value="Sanción">Sanción</option>
+            <option value="Vacaciones">Vacaciones</option>
+            <option value="Retiro">Retiro (Renuncia, despido o fin de contrato)</option>
+            <option value="Ausencia">Ausencia</option>
+            <option value="Permiso no remunerado">Permiso no remunerado</option>
+            <option value="Permiso remunerado">Permiso remunerado</option>
+            <option value="Licencia luto">Licencia luto</option>
+            <option value="Licencia maternidad y/o paternidad">Licencia maternidad y/o paternidad</option>
+            <option value="Incapacidad">Incapacidad</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="edit-nov-turno">Turno Afectado</label>
+          <select id="edit-nov-turno">
+            <option value="AUTO">Automático (Detectar de la programación)</option>
+            <option value="06:00 - 18:00">Diurno (06:00 - 18:00)</option>
+            <option value="18:00 - 06:00">Nocturno (18:00 - 06:00)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="edit-nov-fecha-inicio">Fecha Inicio *</label>
+          <input type="date" id="edit-nov-fecha-inicio" required />
+        </div>
+
+        <div class="form-group">
+          <label for="edit-nov-fecha-fin">Fecha Fin *</label>
+          <input type="date" id="edit-nov-fecha-fin" required />
+        </div>
+
+        <div class="form-group">
+          <label for="edit-nov-observacion">Observación (Opcional)</label>
+          <input type="text" id="edit-nov-observacion" placeholder="Detalle opcional de la novedad" />
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="btn-cancel-modal-nov" class="btn btn-secondary">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar Cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/holidays.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/scheduler.js"></script>
+  <script src="js/reports.js"></script>
+  <script src="js/app.js"></script>
 </body>
-
 </html>
