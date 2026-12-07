@@ -1,9 +1,21 @@
 /**
- * Capa de Almacenamiento, Autenticación RBAC, Reglas Anti-Cruce y Gestión de Novedades
+ * Capa de Almacenamiento en Tiempo Real (Firebase Realtime Database + Caché Local),
+ * Autenticación RBAC, Reglas Anti-Cruce y Gestión de Novedades
  */
 const ViseStorage = (() => {
   const STORAGE_KEY = 'vise_programacion_operativa_db_v3';
   const SESSION_KEY = 'vise_programacion_session_v1';
+
+  // Completa apiKey, messagingSenderId y appId desde Firebase Console -> Configuración del proyecto
+  const FIREBASE_CONFIG = {
+    apiKey: 'AIzaSyAByEI8z4ZLvCQNG-Ykzdl4W1dSRNB2MTw',
+    authDomain: 'web-programacion-vise.firebaseapp.com',
+    databaseURL: 'https://web-programacion-vise-default-rtdb.firebaseio.com',
+    projectId: 'web-programacion-vise',
+    storageBucket: 'web-programacion-vise.firebasestorage.app',
+    messagingSenderId: '385373958126',
+    appId: '1:385373958126:web:c6c93f60d9019cf9c9e8ff',
+  };
 
   const ZONAS = ['SUBA', 'TABIO', 'NEMOCÓN - SUESCA Y CC'];
   const STANDARD_FRANJAS = ['06:00 - 18:00', '18:00 - 06:00', 'DESCANSO'];
@@ -40,6 +52,18 @@ const ViseStorage = (() => {
     },
   ];
 
+  let dbRef = null;
+  let isApplyingRemoteUpdate = false;
+
+  function isFirebaseConfigured() {
+    return (
+      typeof firebase !== 'undefined' &&
+      FIREBASE_CONFIG.databaseURL &&
+      FIREBASE_CONFIG.apiKey &&
+      !FIREBASE_CONFIG.apiKey.includes('PEGA_AQUI')
+    );
+  }
+
   function getDefaultData() {
     return {
       schemaVersion: '3.2',
@@ -50,22 +74,80 @@ const ViseStorage = (() => {
     };
   }
 
+  function normalizeData(raw) {
+    if (!raw || typeof raw !== 'object') return getDefaultData();
+    return {
+      schemaVersion: raw.schemaVersion || '3.2',
+      puestos: Array.isArray(raw.puestos)
+        ? raw.puestos.filter(Boolean)
+        : Object.values(raw.puestos || {}),
+      colaboradores: Array.isArray(raw.colaboradores)
+        ? raw.colaboradores.filter(Boolean)
+        : Object.values(raw.colaboradores || {}),
+      turnos: raw.turnos && typeof raw.turnos === 'object' ? raw.turnos : {},
+      novedades: Array.isArray(raw.novedades)
+        ? raw.novedades.filter(Boolean)
+        : Object.values(raw.novedades || {}),
+    };
+  }
+
+  function pushToCloud(data) {
+    if (!dbRef || isApplyingRemoteUpdate) return;
+    const cleanPayload = JSON.parse(JSON.stringify(normalizeData(data)));
+    cleanPayload.lastUpdated = new Date().toISOString();
+    dbRef.set(cleanPayload).catch((err) => {
+      console.error('Error sincronizando con Firebase:', err);
+    });
+  }
+
+  function initRealtimeSync(onDataUpdatedCallback) {
+    if (!isFirebaseConfigured()) {
+      console.warn('Firebase aún no configurado en FIREBASE_CONFIG. Operando solo en localStorage.');
+      return;
+    }
+
+    try {
+      if (!firebase.apps.length) {
+        firebase.initializeApp(FIREBASE_CONFIG);
+      }
+      dbRef = firebase.database().ref('vise_operaciones_v1');
+
+      dbRef.on('value', (snapshot) => {
+        const remoteVal = snapshot.val();
+        const hasRemoteRecords =
+          remoteVal &&
+          ((remoteVal.puestos && Object.keys(remoteVal.puestos).length > 0) ||
+            (remoteVal.colaboradores && Object.keys(remoteVal.colaboradores).length > 0));
+
+        if (hasRemoteRecords) {
+          const normalized = normalizeData(remoteVal);
+          isApplyingRemoteUpdate = true;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+          isApplyingRemoteUpdate = false;
+          if (typeof onDataUpdatedCallback === 'function') {
+            onDataUpdatedCallback(normalized);
+          }
+        } else {
+          const localCurrent = loadData();
+          if (localCurrent.puestos.length > 0 || localCurrent.colaboradores.length > 0) {
+            pushToCloud(localCurrent);
+          }
+        }
+      });
+    } catch (err) {
+      console.error('Error inicializando Firebase:', err);
+    }
+  }
+
   function loadData() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) {
         const init = getDefaultData();
-        saveData(init);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(init));
         return init;
       }
-      const parsed = JSON.parse(raw);
-      return {
-        schemaVersion: parsed.schemaVersion || '3.2',
-        puestos: Array.isArray(parsed.puestos) ? parsed.puestos : [],
-        colaboradores: Array.isArray(parsed.colaboradores) ? parsed.colaboradores : [],
-        turnos: parsed.turnos || {},
-        novedades: Array.isArray(parsed.novedades) ? parsed.novedades : [],
-      };
+      return normalizeData(JSON.parse(raw));
     } catch (e) {
       console.error('Error leyendo storage:', e);
       return getDefaultData();
@@ -73,7 +155,9 @@ const ViseStorage = (() => {
   }
 
   function saveData(data) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    const normalized = normalizeData(data);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+    pushToCloud(normalized);
   }
 
   function login(username, password) {
@@ -221,7 +305,6 @@ const ViseStorage = (() => {
     colA.color = colB.color;
     colB.color = tempColor;
 
-    // Intercambiar sus asignaciones titulares vigentes en la malla de ese puesto
     const puestoTurnos = data.turnos[puestoId];
     if (puestoTurnos) {
       Object.values(puestoTurnos).forEach((daySlots) => {
@@ -342,7 +425,6 @@ const ViseStorage = (() => {
     return data;
   }
 
-  // Helper interno para limpiar celdas afectadas por una novedad
   function applyNovedadToTurnos(data, nov) {
     let cur = nov.fechaInicio;
     let turnoDetectado = nov.turno && nov.turno !== 'AUTO' ? nov.turno : null;
@@ -369,7 +451,6 @@ const ViseStorage = (() => {
     nov.turno = turnoDetectado || 'Según malla';
   }
 
-  // Helper interno para restaurar celdas antes de editar o borrar una novedad
   function revertNovedadFromTurnos(data, nov) {
     let cur = nov.fechaInicio;
     while (cur <= nov.fechaFin) {
@@ -533,8 +614,11 @@ const ViseStorage = (() => {
   return {
     ZONAS,
     STANDARD_FRANJAS,
+    initRealtimeSync,
     loadData,
     saveData,
+    load: loadData,
+    save: saveData,
     login,
     getSession,
     logout,
