@@ -1,347 +1,217 @@
 /**
  * Controlador Principal de Interfaz (UI) — VISE LTDA
+ * - Resaltado de programación de un colaborador exclusivamente al dar clic
+ * - Edición completa de novedades
+ * - Pestaña Reportes: los 3 reportes operativos se actualizan automáticamente 2 horas antes
+ *   del inicio del siguiente turno (04:00 para Diurno / Relevo 05:30 y 16:00 para Nocturno / Relevo 17:30)
  */
-document.addEventListener('DOMContentLoaded', () => {
-  const now = new Date();
-  const state = {
-    currentUser: null,
-    activeZone: 'SUBA',
-    year: now.getFullYear(),
-    month: now.getMonth(),
-    quincena: now.getDate() <= 15 ? 1 : 2,
-    highlightedCC: null,
-    editingCell: null,
-  };
+const ViseApp = (() => {
+  let currentSession = null;
+  let activeZona = 'SUBA';
+  let currentYear = new Date().getFullYear();
+  let currentMonth = new Date().getMonth();
+  let currentQuincena = new Date().getDate() <= 15 ? 1 : 2;
+  let highlightedCC = null;
+  let editingShiftContext = null;
 
-  // ==================== LOADER Y RELOJ ====================
-  function showLoader(msg = 'Procesando información operativa...') {
+  const ZONA_NEMOCON = 'NEMOCÓN - SUESCA Y CC';
+
+  function getLocalIsoDate(dateObj = new Date()) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function showLoader(msg = 'Procesando...') {
     document.getElementById('loader-text').textContent = msg;
     document.getElementById('global-loader').classList.remove('hidden');
   }
 
   function hideLoader() {
-    setTimeout(() => {
-      document.getElementById('global-loader').classList.add('hidden');
-    }, 220);
+    document.getElementById('global-loader').classList.add('hidden');
   }
 
-  function updateClock() {
-    const d = new Date();
-    const hora = d.getHours();
-    let turnoTexto = 'TURNO DÍA (06:00-18:00)';
-    if (hora >= 0 && hora < 6) {
-      turnoTexto = 'TURNO NOCHE EN CURSO (Inició ayer 18:00 - Termina hoy 06:00)';
-    } else if (hora >= 18) {
-      turnoTexto = 'TURNO NOCHE EN CURSO (18:00 - 06:00)';
-    }
-    document.getElementById('current-clock').textContent = `${d.toLocaleDateString('es-CO')} ${d.toLocaleTimeString('es-CO')} | ${turnoTexto}`;
-  }
-  updateClock();
-  setInterval(updateClock, 1000);
+  function startClock() {
+    const update = () => {
+      const now = new Date();
+      const dd = String(now.getDate()).padStart(2, '0');
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const yyyy = now.getFullYear();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const min = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
 
-  // ==================== AUTENTICACIÓN Y SESIÓN ====================
-  function applyAuthenticatedSession(user) {
-    state.currentUser = user;
-    state.activeZone = user.rol === 'SUPERVISOR' ? user.zona : ViseStorage.ZONAS[0];
+      const turnoTag =
+        now.getHours() >= 6 && now.getHours() < 18
+          ? 'Turno Diurno (06:00 - 18:00)'
+          : 'Turno Nocturno (18:00 - 06:00)';
 
-    document.getElementById('auth-screen').classList.add('hidden');
-    document.getElementById('app-shell').classList.remove('hidden');
-
-    document.getElementById('user-session-badge').textContent = `${user.nombre} (${user.rol})`;
-    document.getElementById('header-role-subtitle').textContent =
-      user.rol === 'COORDINADOR'
-        ? 'Coordinación Operativa General — Acceso Total a 3 Zonas'
-        : `Supervisión Operativa — Zona Asignada: ${user.zona}`;
-
-    // Ocultar Respaldo y Restaurar si el usuario no es COORDINADOR
-    const isCoord = user.rol === 'COORDINADOR';
-    const btnExport = document.getElementById('btn-backup-export');
-    const inputImport = document.getElementById('input-backup-import');
-    const btnImportContainer = inputImport ? inputImport.closest('label') || inputImport : null;
-
-    if (btnExport) btnExport.classList.toggle('hidden', !isCoord);
-    if (btnImportContainer) btnImportContainer.classList.toggle('hidden', !isCoord);
-
-    renderZoneBar();
-    renderDashboard();
-  }
-
-  const loginForm = document.getElementById('form-login');
-  if (loginForm) {
-    loginForm.reset();
-  }
-
-  document.getElementById('form-login').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const errBox = document.getElementById('login-error');
-    errBox.classList.add('hidden');
-    try {
-      const user = ViseStorage.authenticate(
-        document.getElementById('login-username').value,
-        document.getElementById('login-password').value
-      );
-      showLoader('Iniciando sesión segura...');
-      applyAuthenticatedSession(user);
-      hideLoader();
-    } catch (err) {
-      errBox.textContent = err.message;
-      errBox.classList.remove('hidden');
-    }
-  });
-
-  document.getElementById('btn-logout').addEventListener('click', () => {
-    ViseStorage.logout();
-    state.currentUser = null;
-    document.getElementById('app-shell').classList.add('hidden');
-    document.getElementById('auth-screen').classList.remove('hidden');
-    document.getElementById('form-login').reset();
-  });
-
-  document.getElementById('btn-backup-export').addEventListener('click', () => {
-    ViseStorage.exportBackupJSON();
-  });
-
-  document.getElementById('input-backup-import').addEventListener('change', (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      try {
-        ViseStorage.importBackupJSON(ev.target.result);
-        alert('Respaldo restaurado correctamente.');
-        renderDashboard();
-      } catch (err) {
-        alert(err.message);
+      const clockEl = document.querySelector('#live-clock span');
+      if (clockEl) {
+        clockEl.textContent = `${dd}/${mm}/${yyyy} ${hh}:${min}:${ss} · ${turnoTag}`;
       }
     };
-    reader.readAsText(file);
-  });
+    update();
+    setInterval(update, 1000);
 
-  // ==================== BARRA DE PESTAÑAS DE ZONAS ====================
-  function renderZoneBar() {
-    const container = document.getElementById('zone-tabs-container');
-    const title = document.getElementById('zone-bar-title');
+    // Actualizar automáticamente los 3 reportes cada minuto (cambio automático a las 04:00 y 16:00)
+    setInterval(() => {
+      const repTab = document.getElementById('tab-reportes');
+      if (repTab && repTab.classList.contains('active')) {
+        renderReportesTab();
+      }
+    }, 60000);
+  }
 
-    if (state.currentUser.rol === 'COORDINADOR') {
-      title.textContent = 'Seleccione Zona Operativa (Vista Coordinador):';
-      container.innerHTML = ViseStorage.ZONAS.map(
-        (z) => `
-          <button type="button" class="zone-tab-btn ${state.activeZone === z ? 'active' : ''}" data-zone="${z}">
-            <i class="fa-solid fa-location-crosshairs"></i> ${z}
-          </button>`
-      ).join('');
+  function initPeriodSelectors() {
+    const yearSel = document.getElementById('filter-year');
+    yearSel.innerHTML = '';
+    for (let y = currentYear - 1; y <= currentYear + 2; y++) {
+      const opt = document.createElement('option');
+      opt.value = y;
+      opt.textContent = y;
+      if (y === currentYear) opt.selected = true;
+      yearSel.appendChild(opt);
+    }
+    document.getElementById('filter-month').value = String(currentMonth);
+    document.getElementById('filter-quincena').value = String(currentQuincena);
 
-      container.querySelectorAll('.zone-tab-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          state.activeZone = btn.dataset.zone;
-          state.highlightedCC = null;
-          renderZoneBar();
-          renderDashboard();
-        });
-      });
+    const repFecha = document.getElementById('rep-fecha-ref');
+    if (repFecha && !repFecha.value) {
+      repFecha.value = getLocalIsoDate();
+    }
+  }
+
+  function applySessionUI(session) {
+    currentSession = session;
+    document.getElementById('login-screen').classList.add('hidden');
+    document.getElementById('app-container').classList.remove('hidden');
+
+    const badge = document.getElementById('user-role-badge');
+    const zoneBar = document.getElementById('zone-tabs-bar');
+    const puestoZonaSel = document.getElementById('puesto-zona');
+
+    if (session.rol === 'COORDINADOR') {
+      badge.textContent = `${session.nombre} (COORDINADOR)`;
+      zoneBar.classList.remove('hidden');
+      activeZona = document.querySelector('.zone-tab.active')?.dataset.zona || 'SUBA';
+      puestoZonaSel.disabled = false;
+      puestoZonaSel.value = activeZona;
     } else {
-      title.textContent = 'Zona Asignada al Supervisor:';
-      container.innerHTML = `
-        <span class="zone-locked-badge">
-          <i class="fa-solid fa-lock"></i> ${state.activeZone}
-        </span>`;
+      badge.textContent = `${session.nombre} (SUPERVISOR - ${session.zona})`;
+      zoneBar.classList.add('hidden');
+      activeZona = session.zona;
+      puestoZonaSel.value = session.zona;
+      puestoZonaSel.disabled = true;
     }
+
+    refreshAllViews();
   }
 
-  function getVisiblePuestos(data, filterByActiveZone = true) {
-    if (state.currentUser.rol === 'SUPERVISOR') {
-      return data.puestos.filter((p) => p.zona === state.currentUser.zona);
-    }
-    if (filterByActiveZone) {
-      return data.puestos.filter((p) => p.zona === state.activeZone);
-    }
-    return data.puestos;
-  }
-
-  // ==================== SELECTORES DE AÑO/MES/QUINCENA ====================
-  function populateYearSelects() {
-    const years = [state.year - 1, state.year, state.year + 1];
-    ['filter-year', 'gen-year', 'rep-year'].forEach((id) => {
-      const sel = document.getElementById(id);
-      sel.innerHTML = years
-        .map((y) => `<option value="${y}" ${y === state.year ? 'selected' : ''}>${y}</option>`)
-        .join('');
-    });
-
-    ['filter-month', 'gen-month', 'rep-month'].forEach((id) => {
-      document.getElementById(id).value = state.month;
-    });
-    ['filter-quincena', 'gen-quincena'].forEach((id) => {
-      document.getElementById(id).value = state.quincena;
-    });
-    document.getElementById('rep-quincena').value = 'ALL';
-  }
-  populateYearSelects();
-
-  // ==================== NAVEGACIÓN DE PESTAÑAS PRINCIPALES ====================
-  document.querySelectorAll('.nav-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      showLoader('Cargando módulo...');
-      document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
-      document.querySelectorAll('.tab-content').forEach((t) => t.classList.remove('active'));
-      btn.classList.add('active');
-      const targetId = btn.dataset.tab;
-      document.getElementById(targetId).classList.add('active');
-
-      if (targetId === 'tab-dashboard') renderDashboard();
-      if (targetId === 'tab-personal') renderPersonalTab();
-      if (targetId === 'tab-generador') renderGeneradorTab();
-      if (targetId === 'tab-novedades') renderNovedadesTab();
-      if (targetId === 'tab-reporte-individual') renderReporteIndividualTab();
-      hideLoader();
-    });
-  });
-
-  // ==================== FILTROS DE QUINCENA ====================
-  function syncDashboardFilters() {
-    state.year = Number(document.getElementById('filter-year').value);
-    state.month = Number(document.getElementById('filter-month').value);
-    state.quincena = Number(document.getElementById('filter-quincena').value);
-    showLoader('Actualizando quincena...');
+  function refreshAllViews() {
     renderDashboard();
-    hideLoader();
+    renderPersonalTab();
+    renderGeneradorTab();
+    renderNovedadesTab();
+    renderIndividualTab();
+    renderReportesTab();
   }
 
-  ['filter-year', 'filter-month', 'filter-quincena'].forEach((id) => {
-    document.getElementById(id).addEventListener('change', syncDashboardFilters);
-  });
+  // ==================== RESALTADO POR CLIC ====================
+  function toggleColabHighlight(cc) {
+    if (!cc) return;
+    highlightedCC = highlightedCC === cc ? null : cc;
+    applyColabHighlight();
+  }
 
-  document.getElementById('btn-current-quincena').addEventListener('click', () => {
-    const cur = new Date();
-    state.year = cur.getFullYear();
-    state.month = cur.getMonth();
-    state.quincena = cur.getDate() <= 15 ? 1 : 2;
-    document.getElementById('filter-year').value = state.year;
-    document.getElementById('filter-month').value = state.month;
-    document.getElementById('filter-quincena').value = state.quincena;
-    syncDashboardFilters();
-  });
-
-  document.getElementById('btn-export-excel-general').addEventListener('click', () => {
-    showLoader('Generando archivo Excel con colores y formato...');
-    ViseReports.exportarQuincenaExcel(
-      ViseStorage.load(),
-      state.year,
-      state.month,
-      state.quincena,
-      state.activeZone
-    );
-    hideLoader();
-  });
-
-  // ==================== RESALTADO VISUAL DE COLABORADOR ====================
-  function applyHighlight(cc) {
-    state.highlightedCC = cc;
+  function applyColabHighlight() {
     const clearBtn = document.getElementById('btn-clear-highlight');
-    const cells = document.querySelectorAll('.shift-cell');
-
-    if (!cc) {
+    if (highlightedCC) {
+      clearBtn.classList.remove('hidden');
+    } else {
       clearBtn.classList.add('hidden');
-      cells.forEach((c) => c.classList.remove('highlight-cc', 'dimmed-cc'));
-      return;
     }
 
-    clearBtn.classList.remove('hidden');
-    cells.forEach((cell) => {
-      if (cell.dataset.cc === cc) {
-        cell.classList.add('highlight-cc');
-        cell.classList.remove('dimmed-cc');
+    document.querySelectorAll('.colab-chip').forEach((chip) => {
+      if (highlightedCC && chip.dataset.cc === highlightedCC) {
+        chip.classList.add('active-highlight');
       } else {
-        cell.classList.remove('highlight-cc');
-        cell.classList.add('dimmed-cc');
+        chip.classList.remove('active-highlight');
+      }
+    });
+
+    document.querySelectorAll('.shift-cell').forEach((cell) => {
+      if (highlightedCC && cell.dataset.cc === highlightedCC) {
+        cell.classList.add('highlighted-cell');
+      } else {
+        cell.classList.remove('highlighted-cell');
       }
     });
   }
 
-  document.getElementById('btn-clear-highlight').addEventListener('click', () => {
-    applyHighlight(null);
-  });
-
-  // ==================== RENDERIZADO PANTALLA PRINCIPAL ====================
-  function formatTipoPuestoBadge(tipo) {
-    if (tipo === 'NO_CONVENCIONAL_12H') return 'PROGRAMACIÓN NO CONVENCIONAL (12 HORAS)';
-    if (tipo === 'NO_CONVENCIONAL_CUSTOM') return 'PROGRAMACIÓN NO CONVENCIONAL (HORARIO VARIABLE)';
-    return `ESQUEMA REGULAR ${tipo}`;
-  }
-
+  // ==================== TAB 1: DASHBOARD ====================
   function renderDashboard() {
-    if (!state.currentUser) return;
-    const data = ViseStorage.load();
-    const dates = ColombiaHolidays.getQuincenaDates(state.year, state.month, state.quincena);
-    const puestosZona = getVisiblePuestos(data, true);
+    const data = ViseStorage.loadData();
+    const dates = ColombiaHolidays.getQuincenaDates(currentYear, currentMonth, currentQuincena);
+    const startIso = dates[0].iso;
+    const endIso = dates[dates.length - 1].iso;
 
-    // 1. Alerta de turnos vacíos (excluye Programación No Convencional y fila DESCANSO)
-    const vacios = ViseScheduler.detectarTurnosVacios(data, dates, state.activeZone);
-    const alertBox = document.getElementById('empty-shifts-alert');
-    const alertList = document.getElementById('empty-shifts-list');
-    if (vacios.length > 0) {
-      alertBox.classList.remove('hidden');
-      alertList.innerHTML =
-        vacios
-          .slice(0, 10)
-          .map((v) => `<li><strong>${v.puesto}</strong> — Fecha: ${v.fecha} (${v.franja})</li>`)
-          .join('') + (vacios.length > 10 ? `<li>... y ${vacios.length - 10} turnos vacíos más.</li>` : '');
+    document.getElementById('active-zone-title').textContent = `ZONA: ${activeZona}`;
+
+    // 1. Personal en servicio en el turno en curso
+    const enServicioInfo = ViseScheduler.getPersonalEnServicioActual(data, startIso, activeZona);
+    const fechaActivaIso = enServicioInfo.evalDate || enServicioInfo.fechaIso || startIso;
+    const franjaActiva = enServicioInfo.franjaActual || enServicioInfo.franja || '--';
+    const itemsActivos = enServicioInfo.activos || enServicioInfo.items || [];
+
+    document.getElementById('active-shift-label').textContent =
+      `${franjaActiva} · ${ColombiaHolidays.formatDDMMYYYY(fechaActivaIso)}`;
+
+    const tbodyServ = document.getElementById('tbody-en-servicio');
+    if (itemsActivos.length === 0) {
+      tbodyServ.innerHTML = `<tr><td colspan="5">No hay personal registrado en servicio en este momento para la zona ${activeZona}.</td></tr>`;
     } else {
-      alertBox.classList.add('hidden');
-      alertList.innerHTML = '';
-    }
-
-    // 2. Tabla inicial: Personal en servicio en el turno en curso
-    const enServicio = ViseScheduler.getPersonalEnServicioActual(
-      data,
-      dates[0].iso,
-      state.activeZone
-    );
-    const notaMadrugada = enServicio.isAfterMidnightNightShift
-      ? ' (Continuidad turno nocturno iniciado ayer 18:00)'
-      : '';
-    document.getElementById('active-shift-badge').textContent = `${state.activeZone} | ${
-      enServicio.isOperationalMatch ? 'TURNO ACTIVO:' : 'FECHA REF:'
-    } ${ColombiaHolidays.formatDDMMYYYY(enServicio.evalDate)} | Franja: ${enServicio.franjaActual}${notaMadrugada}`;
-
-    const tbodyServicio = document.getElementById('tbody-en-servicio');
-    if (enServicio.activos.length === 0) {
-      tbodyServicio.innerHTML = `<tr><td colspan="5">No hay personal programado activo en ${state.activeZone} para la franja en curso.</td></tr>`;
-    } else {
-      tbodyServicio.innerHTML = enServicio.activos
+      tbodyServ.innerHTML = itemsActivos
         .map(
           (item) => `
           <tr>
-            <td><strong>${item.puestoNombre}</strong></td>
+            <td><strong>${item.puestoNombre || item.puesto}</strong></td>
             <td>${item.franja}</td>
             <td><strong>${item.cc}</strong></td>
             <td>${item.nombre}</td>
-            <td><span class="badge ${
-              item.estado === 'ADICIONAL'
-                ? 'color-adicional'
-                : item.estado === 'DISPONIBLE'
-                ? 'color-disponible'
-                : 'color-cian'
-            }">${item.estado}</span></td>
+            <td><span class="zone-pill">${item.estado}</span></td>
           </tr>`
         )
         .join('');
     }
 
-    // 3. Renderizar cada Puesto de la zona por separado
-    const container = document.getElementById('puestos-programacion-container');
-    const startIso = dates[0].iso;
-    const endIso = dates[dates.length - 1].iso;
+    // 2. Alertas de turnos vacíos (excluyendo No Convencionales y Descansos)
+    const emptyAlerts = ViseScheduler.detectarTurnosVacios
+      ? ViseScheduler.detectarTurnosVacios(data, dates, activeZona)
+      : ViseScheduler.getTurnosVaciosAlerts(data, dates, activeZona);
+
+    const alertBox = document.getElementById('empty-shifts-alert');
+    if (emptyAlerts.length > 0) {
+      alertBox.classList.remove('hidden');
+      alertBox.innerHTML = `<strong><i class="fa-solid fa-triangle-exclamation"></i> Atención:</strong> Existen <strong>${emptyAlerts.length}</strong> turno(s) vacío(s) sin cubrir en esta quincena (${emptyAlerts
+        .slice(0, 4)
+        .map((a) => `${a.puesto} ${a.fecha} [${a.franja}]`)
+        .join(', ')}${emptyAlerts.length > 4 ? '...' : ''}).`;
+    } else {
+      alertBox.classList.add('hidden');
+    }
+
+    // 3. Renderizado de mallas independientes por puesto
+    const puestosZona = data.puestos.filter((p) => p.zona === activeZona);
+    const container = document.getElementById('puestos-container');
 
     if (puestosZona.length === 0) {
-      container.innerHTML = `<div class="card section-block" style="padding:20px;text-align:center;">
-        No hay puestos registrados en la zona <strong>${state.activeZone}</strong>.
-      </div>`;
+      container.innerHTML = `<div class="card" style="padding:20px; text-align:center;">No hay puestos creados en la zona <strong>${activeZona}</strong>. Ve a <em>Puestos y Colaboradores</em> para registrar uno.</div>`;
     } else {
       container.innerHTML = puestosZona
         .map((puesto) => {
           const esNoConv = ViseScheduler.isNoConvencional(puesto.tipo);
-          // Agrupar colaboradores por color: 1° Gris, 2° Fucsia, 3° Cian
           const colabsPuesto = ViseStorage.sortColaboradoresByColor(
             data.colaboradores.filter((c) => {
               if (c.puestoId !== puesto.id) return false;
@@ -350,27 +220,30 @@ document.addEventListener('DOMContentLoaded', () => {
             })
           );
 
-          const pillsHtml = colabsPuesto
+          const chipsHtml =
+            colabsPuesto.length === 0
+              ? `<span style="font-size:0.8rem; color:#334155;">Sin titulares fijos asignados</span>`
+              : colabsPuesto
+                  .map(
+                    (c) => `
+                    <div class="colab-chip color-${c.color}" data-cc="${c.cc}" title="Clic para resaltar toda la programación de ${c.nombre}">
+                      <span>${c.nombre}</span>
+                      <span>(${c.cc})</span>
+                    </div>`
+                  )
+                  .join('');
+
+          const daysHeaderHtml = dates
             .map(
-              (c) => `
-              <span class="colab-pill color-${c.color}" data-cc="${c.cc}" title="Tripleta ${c.color.toUpperCase()} — Clic para resaltar turnos de ${c.nombre}">
-                <span>${c.nombre}</span>
-                <strong>[${c.cc}]</strong>
-                ${c.estado === 'RETIRADO' ? '<em>(Retiro: ' + c.fechaRetiro + ')</em>' : ''}
-              </span>`
+              (d) =>
+                `<th class="matrix-day-header ${d.isRed ? 'text-holiday-red' : ''}">${d.dayName}</th>`
             )
             .join('');
 
-          const thDays = dates
+          const datesHeaderHtml = dates
             .map(
               (d) =>
-                `<th class="th-day-name ${d.isRed ? 'is-sunday-or-holiday' : ''}">${d.dayName}</th>`
-            )
-            .join('');
-          const thDates = dates
-            .map(
-              (d) =>
-                `<th class="th-day-date ${d.isRed ? 'is-sunday-or-holiday' : ''}">${d.formatted}</th>`
+                `<th class="matrix-date-header ${d.isRed ? 'text-holiday-red' : ''}">${d.formatted}</th>`
             )
             .join('');
 
@@ -378,62 +251,56 @@ document.addEventListener('DOMContentLoaded', () => {
             const cellsHtml = dates
               .map((dObj) => {
                 const cell = data.turnos?.[puesto.id]?.[dObj.iso]?.[franja];
-                // En fila DESCANSO o puestos No Convencionales, si no hay asignación queda en blanco limpio
-                const renderBlanco = esNoConv || franja === 'DESCANSO';
-                let cellClass = renderBlanco ? 'color-blanco-nc' : 'color-vacio';
-                let cellInner = renderBlanco ? '&nbsp;' : 'VACÍO';
-                let dataCC = '';
+                let cellClass = 'color-vacio';
+                let cellLabel = 'VACÍO';
+                let cellCC = '';
 
-                if (cell && cell.estado !== 'VACIO') {
-                  const customTag = cell.horarioCustom
-                    ? `<span class="custom-hours-tag">${cell.horarioCustom}</span>`
-                    : '';
-
-                  if (franja === 'DESCANSO') {
-                    // En fila DESCANSO solo se muestra el titular en descanso
-                    cellClass = `color-${cell.color || 'gris'}`;
-                    cellInner = `${cell.cc}`;
-                    dataCC = cell.cc || '';
-                  } else if (cell.estado === 'DISPONIBLE') {
-                    cellClass = 'color-disponible';
-                    const dispTag = cell.dispCC
-                      ? `<span class="custom-hours-tag">CC: ${cell.dispCC}</span>`
-                      : '';
-                    cellInner = `DISPONIBLE${dispTag}${customTag}`;
-                    dataCC = cell.dispCC || '';
-                  } else if (cell.estado === 'ADICIONAL') {
-                    cellClass = 'color-adicional';
-                    cellInner = `${cell.cc}${customTag}`;
-                    dataCC = cell.cc;
-                  } else if (cell.estado === 'NO_PRESTADO') {
-                    cellClass = 'color-no-prestado';
-                    cellInner = 'NO PRESTADO';
-                    dataCC = cell.cc || '';
+                if (!cell || cell.estado === 'VACIO') {
+                  if (esNoConv || franja === 'DESCANSO') {
+                    cellClass = 'color-blank-noconv';
+                    cellLabel = '';
                   } else {
-                    cellClass = `color-${cell.color || 'gris'}`;
-                    cellInner = `${cell.cc}${customTag}`;
-                    dataCC = cell.cc;
+                    cellClass = 'color-vacio';
+                    cellLabel = 'VACÍO';
                   }
+                } else if (cell.estado === 'DISPONIBLE') {
+                  cellClass = 'color-disponible';
+                  cellCC = cell.dispCC || '';
+                  cellLabel = cell.dispCC ? `DISP.<br>${cell.dispCC}` : 'DISPONIBLE';
+                } else if (cell.estado === 'NO_PRESTADO') {
+                  cellClass = 'color-no-prestado';
+                  cellCC = cell.cc || '';
+                  cellLabel = 'NO PRESTADO';
+                } else if (cell.estado === 'ADICIONAL') {
+                  cellClass = 'color-adicional';
+                  cellCC = cell.cc || '';
+                  cellLabel = `ADIC.<br>${cell.cc}`;
+                } else {
+                  cellClass = `color-${cell.color || 'gris'}`;
+                  cellCC = cell.cc || '';
+                  cellLabel = cell.horarioCustom
+                    ? `${cell.cc}<br><small>${cell.horarioCustom}</small>`
+                    : cell.cc;
                 }
 
                 return `<td class="shift-cell ${cellClass}"
                             data-puesto="${puesto.id}"
                             data-date="${dObj.iso}"
                             data-franja="${franja}"
-                            data-cc="${dataCC}"
-                            title="Toque para editar (${dObj.formatted} - ${franja})">
-                          ${cellInner}
-                        </td>`;
+                            data-cc="${cellCC}">${cellLabel}</td>`;
               })
               .join('');
 
-            return `<tr><td class="malla-col-label">${franja}</td>${cellsHtml}</tr>`;
+            return `
+              <tr>
+                <td class="matrix-col-fixed">${franja}</td>
+                ${cellsHtml}
+              </tr>`;
           }).join('');
 
-          // Abajo izquierda: Novedades de faltantes del puesto (incluye campo TURNO)
+          // Subtabla izquierda: Novedades de faltantes del puesto
           const novedadesPuesto = data.novedades.filter(
-            (n) =>
-              n.puestoId === puesto.id && n.fechaInicio <= endIso && n.fechaFin >= startIso
+            (n) => n.puestoId === puesto.id && n.fechaInicio <= endIso && n.fechaFin >= startIso
           );
           const novLeftRows =
             novedadesPuesto.length === 0
@@ -455,7 +322,7 @@ document.addEventListener('DOMContentLoaded', () => {
                   })
                   .join('');
 
-          // Abajo derecha: Colaboradores que cubrieron la novedad
+          // Subtabla derecha: Coberturas (Disponibles y Adicionales)
           const coberturas = [];
           dates.forEach((dObj) => {
             const daySlots = data.turnos?.[puesto.id]?.[dObj.iso];
@@ -465,9 +332,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 coberturas.push({
                   fecha: dObj.formatted,
                   franja: cell.horarioCustom ? `${franja} (${cell.horarioCustom})` : franja,
-                  cc: cell.dispCC ? `DISPONIBLE (${cell.dispCC})` : 'DISPONIBLE',
+                  cc: cell.dispCC || 'DISPONIBLE',
                   nombre: cell.dispNombre || 'CUBIERTO POR DISPONIBLE',
-                  estado: 'DISPONIBLE',
+                  nota: cell.nota || 'Cobertura Disponible',
+                  css: 'color-disponible',
                 });
               } else if (cell.estado === 'ADICIONAL') {
                 const colabCub = data.colaboradores.find((c) => c.cc === cell.cc);
@@ -475,8 +343,9 @@ document.addEventListener('DOMContentLoaded', () => {
                   fecha: dObj.formatted,
                   franja: cell.horarioCustom ? `${franja} (${cell.horarioCustom})` : franja,
                   cc: cell.cc,
-                  nombre: colabCub ? colabCub.nombre : 'COLABORADOR ADICIONAL DE ZONA',
-                  estado: 'ADICIONAL',
+                  nombre: colabCub ? colabCub.nombre : 'COLABORADOR ADICIONAL',
+                  nota: cell.nota || 'Turno Adicional',
+                  css: 'color-adicional',
                 });
               }
             });
@@ -484,48 +353,47 @@ document.addEventListener('DOMContentLoaded', () => {
 
           const cobRightRows =
             coberturas.length === 0
-              ? `<tr><td colspan="4">Sin coberturas registradas en esta quincena.</td></tr>`
+              ? `<tr><td colspan="5">Sin coberturas registradas en esta quincena.</td></tr>`
               : coberturas
                   .map(
                     (c) => `
                     <tr>
-                      <td>${c.fecha}</td>
-                      <td>${c.franja}</td>
-                      <td class="${
-                        c.estado === 'DISPONIBLE' ? 'color-disponible' : 'color-adicional'
-                      }"><strong>${c.cc}</strong></td>
+                      <td><strong>${c.fecha}</strong></td>
+                      <td><strong>${c.franja}</strong></td>
+                      <td class="${c.css}"><strong>${c.cc}</strong></td>
                       <td>${c.nombre}</td>
+                      <td>${c.nota}</td>
                     </tr>`
                   )
                   .join('');
 
           return `
-            <article class="puesto-card">
-              <div class="puesto-top-banner">
-                <div class="puesto-title-block">
-                  <i class="fa-solid fa-location-dot"></i> ${puesto.nombre}
+            <div class="puesto-card">
+              <div class="puesto-top-bar">
+                <div class="puesto-title-group">
+                  <strong>${puesto.nombre}</strong>
+                  <span>CÓDIGO: ${puesto.codigo} · ${puesto.tipo}</span>
                 </div>
-                <div class="puesto-colabs-strip">${pillsHtml}</div>
+                <div class="colabs-header-strip">${chipsHtml}</div>
               </div>
 
               <div class="table-responsive">
-                <table class="malla-table">
+                <table class="matrix-table">
                   <thead>
                     <tr>
-                      <th rowspan="2" class="malla-col-label">HORARIO</th>
-                      ${thDays}
+                      <th class="matrix-col-fixed">DÍA</th>
+                      ${daysHeaderHtml}
                     </tr>
                     <tr>
-                      ${thDates}
+                      <th class="matrix-col-fixed">HORARIO</th>
+                      ${datesHeaderHtml}
                     </tr>
                   </thead>
-                  <tbody>
-                    ${rowsHtml}
-                  </tbody>
+                  <tbody>${rowsHtml}</tbody>
                 </table>
               </div>
 
-              <div class="puesto-bottom-split">
+              <div class="puesto-subtables">
                 <div class="subtable-box">
                   <div class="subtable-title-left">
                     <i class="fa-solid fa-circle-exclamation"></i> OBSERVACIÓN DE NOVEDADES (FALTANTES PRESENTADAS)
@@ -553,35 +421,31 @@ document.addEventListener('DOMContentLoaded', () => {
                       <tr>
                         <th>FECHA</th>
                         <th>TURNO</th>
-                        <th>CÉDULA / TIPO</th>
-                        <th>COLABORADOR QUE CUBRE</th>
+                        <th>CÉDULA</th>
+                        <th>NOMBRE Y APELLIDOS</th>
+                        <th>COBERTURA</th>
                       </tr>
                     </thead>
                     <tbody>${cobRightRows}</tbody>
                   </table>
                 </div>
               </div>
-            </article>`;
+            </div>`;
         })
         .join('');
     }
 
-    // 4. Consolidados finales de la zona activa
-    const { adicionales, noPrestados } = ViseReports.getConsolidadosQuincena(
-      data,
-      dates,
-      state.activeZone
-    );
-    document.getElementById('count-adicionales').textContent = adicionales.length;
+    // 4. Consolidados inferiores
+    const { adicionales, noPrestados } = ViseReports.getConsolidadosQuincena(data, dates, activeZona);
     document.getElementById('tbody-consolidado-adicionales').innerHTML =
       adicionales.length === 0
-        ? `<tr><td colspan="6">No se registran servicios adicionales en ${state.activeZone} para esta quincena.</td></tr>`
+        ? `<tr><td colspan="6">Sin servicios adicionales en esta quincena.</td></tr>`
         : adicionales
             .map(
               (a) => `
               <tr>
                 <td>${a.fecha}</td>
-                <td><strong>${a.puesto}</strong></td>
+                <td>${a.puesto}</td>
                 <td>${a.franja}</td>
                 <td class="color-adicional"><strong>${a.cc}</strong></td>
                 <td>${a.nombre}</td>
@@ -590,983 +454,1224 @@ document.addEventListener('DOMContentLoaded', () => {
             )
             .join('');
 
-    document.getElementById('count-no-prestados').textContent = noPrestados.length;
     document.getElementById('tbody-consolidado-no-prestados').innerHTML =
       noPrestados.length === 0
-        ? `<tr><td colspan="4">No se registran servicios no prestados en ${state.activeZone} para esta quincena.</td></tr>`
+        ? `<tr><td colspan="6">Sin servicios no prestados en esta quincena.</td></tr>`
         : noPrestados
             .map(
               (np) => `
               <tr>
                 <td>${np.fecha}</td>
-                <td><strong>${np.puesto}</strong></td>
+                <td>${np.puesto}</td>
                 <td>${np.franja}</td>
+                <td class="color-no-prestado"><strong>${np.cc}</strong></td>
+                <td>${np.nombre}</td>
                 <td>${np.nota}</td>
               </tr>`
             )
             .join('');
 
-    bindDashboardInteractions();
-    if (state.highlightedCC) applyHighlight(state.highlightedCC);
-  }
-
-  function bindDashboardInteractions() {
-    document.querySelectorAll('.colab-pill').forEach((pill) => {
-      pill.addEventListener('mouseenter', () => applyHighlight(pill.dataset.cc));
-      pill.addEventListener('click', () => {
-        const next = state.highlightedCC === pill.dataset.cc ? null : pill.dataset.cc;
-        applyHighlight(next);
+    // Eventos de clic para resaltar colaborador (SIN hover/mouseover)
+    document.querySelectorAll('.colab-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        toggleColabHighlight(chip.dataset.cc);
       });
     });
 
+    // Eventos de clic en celdas de turno para editar
     document.querySelectorAll('.shift-cell').forEach((cell) => {
       cell.addEventListener('click', () => {
+        if (cell.dataset.cc) {
+          highlightedCC = cell.dataset.cc;
+          applyColabHighlight();
+        }
         openShiftEditModal(cell.dataset.puesto, cell.dataset.date, cell.dataset.franja);
       });
     });
+
+    applyColabHighlight();
   }
 
-  // ==================== MODAL DE EDICIÓN DE CELDA DE TURNO ====================
-  const modal = document.getElementById('modal-edit-shift');
-  const selEstado = document.getElementById('edit-shift-estado');
-  const continuityBox = document.getElementById('adicional-continuity-alert');
-  const defaultModalActions = document.getElementById('modal-default-actions');
-
-  function hideContinuityPrompt() {
-    if (continuityBox) continuityBox.classList.add('hidden');
-    if (defaultModalActions) defaultModalActions.classList.remove('hidden');
-  }
-
-  selEstado.addEventListener('change', () => {
-    hideContinuityPrompt();
-    const val = selEstado.value;
-    document.getElementById('group-edit-titular').classList.toggle('hidden', val !== 'TITULAR');
-    document.getElementById('group-edit-disponible').classList.toggle('hidden', val !== 'DISPONIBLE');
-    document.getElementById('group-edit-adicional').classList.toggle('hidden', val !== 'ADICIONAL');
-
-    document.getElementById('edit-disp-cc').required = val === 'DISPONIBLE';
-    document.getElementById('edit-disp-nombre').required = val === 'DISPONIBLE';
-  });
-
-  document.getElementById('edit-shift-adicional-cc').addEventListener('change', hideContinuityPrompt);
-
-  function openShiftEditModal(puestoId, isoDate, franja) {
-    hideContinuityPrompt();
-    const data = ViseStorage.load();
+  // ==================== MODAL EDICIÓN DE CELDA ====================
+  function openShiftEditModal(puestoId, dateIso, franja) {
+    const data = ViseStorage.loadData();
     const puesto = data.puestos.find((p) => p.id === puestoId);
-    const cell = data.turnos?.[puestoId]?.[isoDate]?.[franja] || {
-      estado: 'VACIO',
-      cc: '',
-      dispCC: '',
-      dispNombre: '',
-      horarioCustom: '',
-      nota: '',
-    };
+    if (!puesto) return;
 
-    state.editingCell = { puestoId, isoDate, franja };
-    document.getElementById('modal-shift-info').textContent = `${puesto.nombre} | Fecha: ${ColombiaHolidays.formatDDMMYYYY(
-      isoDate
-    )} | Horario: ${franja}`;
+    editingShiftContext = { puestoId, dateIso, franja };
+    const cell = data.turnos?.[puestoId]?.[dateIso]?.[franja] || { estado: 'VACIO' };
 
-    const isDescanso = franja === 'DESCANSO';
-    const isCustomHours = puesto.tipo === 'NO_CONVENCIONAL_CUSTOM' && !isDescanso;
-    document.getElementById('group-edit-custom-hours').classList.toggle('hidden', !isCustomHours);
-    if (isCustomHours && cell.horarioCustom && cell.horarioCustom.includes(' - ')) {
-      const [hIni, hFin] = cell.horarioCustom.split(' - ');
-      document.getElementById('edit-hora-inicio').value = hIni.trim();
-      document.getElementById('edit-hora-fin').value = hFin.trim();
-    }
+    document.getElementById('modal-shift-info').textContent =
+      `Puesto: ${puesto.nombre} · Fecha: ${ColombiaHolidays.formatDDMMYYYY(dateIso)} · Franja: ${franja}`;
 
-    // Configurar opciones según si es fila DESCANSO o franja laboral
-    if (isDescanso) {
-      selEstado.innerHTML = `
-        <option value="TITULAR">Titular que se encuentra descansando</option>
-        <option value="VACIO">En blanco (Sin asignar / Realizó turno adicional)</option>
+    const estadoSel = document.getElementById('edit-shift-estado');
+    if (franja === 'DESCANSO') {
+      estadoSel.innerHTML = `
+        <option value="TITULAR">Titular Descansando</option>
+        <option value="VACIO">Dejar en Blanco</option>
       `;
     } else {
-      selEstado.innerHTML = `
-        <option value="TITULAR">Titular Asignado (Color del colaborador)</option>
-        <option value="DISPONIBLE">Cubierto por Disponible (Fondo Blanco + Cédula)</option>
-        <option value="ADICIONAL">Cubierto por Turno Adicional (Fondo Verde)</option>
-        <option value="NO_PRESTADO">Servicio No Prestado (Fondo Rojo)</option>
-        <option value="VACIO">Dejar Vacío / Sin Cubrir</option>
+      estadoSel.innerHTML = `
+        <option value="TITULAR">Colaborador Titular del Puesto</option>
+        <option value="DISPONIBLE">Disponible (Relevo de zona)</option>
+        <option value="ADICIONAL">Turno Adicional</option>
+        <option value="NO_PRESTADO">Servicio No Prestado</option>
+        <option value="VACIO">Dejar Vacío / En Blanco</option>
       `;
     }
 
-    // Colaboradores del puesto ordenados por color (1° Gris, 2° Fucsia, 3° Cian)
-    const colabsPuesto = ViseStorage.sortColaboradoresByColor(
-      data.colaboradores.filter((c) => c.puestoId === puestoId)
-    );
-    document.getElementById('edit-shift-titular-cc').innerHTML =
-      colabsPuesto.length === 0
-        ? `<option value="">-- Sin colaboradores asignados a este puesto --</option>`
-        : colabsPuesto
-            .map(
-              (c) =>
-                `<option value="${c.cc}">${c.cc} - ${c.nombre} (${c.color.toUpperCase()})</option>`
-            )
-            .join('');
-
-    if (cell.cc && colabsPuesto.some((c) => c.cc === cell.cc)) {
-      document.getElementById('edit-shift-titular-cc').value = cell.cc;
-    }
-
-    const otrosColabs = ViseStorage.sortColaboradoresByColor(
-      data.colaboradores.filter((c) => c.estado === 'ACTIVO')
-    );
-    document.getElementById('edit-shift-adicional-cc').innerHTML = otrosColabs
-      .map((c) => `<option value="${c.cc}">${c.cc} - ${c.nombre}</option>`)
-      .join('');
+    estadoSel.value =
+      franja === 'DESCANSO' && cell.estado !== 'TITULAR' ? 'VACIO' : cell.estado || 'VACIO';
 
     document.getElementById('edit-disp-cc').value = cell.dispCC || '';
     document.getElementById('edit-disp-nombre').value = cell.dispNombre || '';
-
-    if (isDescanso) {
-      selEstado.value = cell.estado === 'TITULAR' && cell.cc ? 'TITULAR' : 'VACIO';
-    } else {
-      selEstado.value = cell.estado === 'VACIO' ? 'TITULAR' : cell.estado;
-    }
-
-    selEstado.dispatchEvent(new Event('change'));
+    document.getElementById('edit-shift-horario').value = cell.horarioCustom || '';
     document.getElementById('edit-shift-nota').value = cell.nota || '';
-    modal.classList.remove('hidden');
+
+    document.getElementById('adicional-continuity-alert').classList.add('hidden');
+    document.getElementById('modal-default-actions').classList.remove('hidden');
+
+    syncShiftModalFields(cell.cc || '');
+    document.getElementById('modal-edit-shift').classList.remove('hidden');
   }
 
-  function persistShiftEdit(forceAdicionalContinuo = false) {
-    const { puestoId, isoDate, franja } = state.editingCell;
-    const estado = selEstado.value;
-    const nota = document.getElementById('edit-shift-nota').value.trim();
-    const data = ViseStorage.load();
-    const puesto = data.puestos.find((p) => p.id === puestoId);
-    const isDescanso = franja === 'DESCANSO';
+  function syncShiftModalFields(preselectCC = '') {
+    if (!editingShiftContext) return;
+    const data = ViseStorage.loadData();
+    const puesto = data.puestos.find((p) => p.id === editingShiftContext.puestoId);
+    const estado = document.getElementById('edit-shift-estado').value;
 
-    if (!data.turnos[puestoId]) data.turnos[puestoId] = {};
-    if (!data.turnos[puestoId][isoDate]) data.turnos[puestoId][isoDate] = {};
+    const groupColab = document.getElementById('group-edit-colab');
+    const groupDisp = document.getElementById('group-edit-disponible');
+    const groupCustom = document.getElementById('group-edit-horario-custom');
+    const colabSel = document.getElementById('edit-shift-cc');
 
-    const isCustomHours = puesto && puesto.tipo === 'NO_CONVENCIONAL_CUSTOM' && !isDescanso;
-    const horarioCustom = isCustomHours
-      ? `${document.getElementById('edit-hora-inicio').value} - ${document.getElementById('edit-hora-fin').value}`
-      : '';
+    groupColab.classList.add('hidden');
+    groupDisp.classList.add('hidden');
+    groupCustom.classList.add('hidden');
 
-    if (isDescanso) {
-      if (estado === 'TITULAR') {
-        const cc = document.getElementById('edit-shift-titular-cc').value;
-        if (!cc) {
-          alert('Este puesto no tiene colaboradores titulares asignados.');
-          return;
-        }
-        const colab = data.colaboradores.find((c) => c.cc === cc);
-        data.turnos[puestoId][isoDate][franja] = {
-          estado: 'TITULAR',
-          cc,
-          color: colab ? colab.color : 'gris',
-          horarioCustom: '',
-          nota,
-        };
-      } else {
-        data.turnos[puestoId][isoDate][franja] = {
-          estado: 'VACIO',
-          cc: '',
-          color: 'blanco',
-          horarioCustom: '',
-          nota,
-        };
-      }
-      ViseStorage.save(data);
-      modal.classList.add('hidden');
-      renderDashboard();
-      return;
+    if (puesto && puesto.tipo === 'NO_CONVENCIONAL_VARIABLE' && estado !== 'VACIO') {
+      groupCustom.classList.remove('hidden');
     }
 
     if (estado === 'TITULAR') {
-      const cc = document.getElementById('edit-shift-titular-cc').value;
-      if (!cc) {
-        alert('Este puesto no tiene colaboradores asignados. Asigne un colaborador en "Puestos y Colaboradores" o use Disponible/Adicional.');
-        return;
-      }
-      const colab = data.colaboradores.find((c) => c.cc === cc);
-      data.turnos[puestoId][isoDate][franja] = {
-        estado: 'TITULAR',
-        cc,
-        color: colab ? colab.color : 'gris',
-        horarioCustom,
-        nota,
-      };
-    } else if (estado === 'DISPONIBLE') {
-      const dispCC = document.getElementById('edit-disp-cc').value.trim();
-      const dispNombre = document.getElementById('edit-disp-nombre').value.trim().toUpperCase();
-      data.turnos[puestoId][isoDate][franja] = {
-        estado: 'DISPONIBLE',
-        cc: '',
-        dispCC,
-        dispNombre,
-        color: 'disponible',
-        horarioCustom,
-        nota: nota || `Cubierto por disponible: ${dispNombre}`,
-      };
+      groupColab.classList.remove('hidden');
+      const titulares = ViseStorage.sortColaboradoresByColor(
+        data.colaboradores.filter((c) => c.puestoId === puesto.id && c.estado === 'ACTIVO')
+      );
+      colabSel.innerHTML = titulares
+        .map((c) => `<option value="${c.cc}">${c.nombre} (${c.cc})</option>`)
+        .join('');
+      if (preselectCC) colabSel.value = preselectCC;
     } else if (estado === 'ADICIONAL') {
-      const ccAdicional = document.getElementById('edit-shift-adicional-cc').value;
-
-      // Validar continuidad con otros turnos del mismo colaborador antes de guardar
-      if (!forceAdicionalContinuo && continuityBox) {
-        const conflictos = ViseScheduler.verificarContinuidadAdicional(
-          data,
-          ccAdicional,
-          isoDate,
-          franja
-        );
-        if (conflictos.length > 0) {
-          const colabAdic = data.colaboradores.find((c) => c.cc === ccAdicional);
-          const detalle = conflictos
-            .map((c) => `${c.puestoNombre} (${c.fechaFormatted} | ${c.franja}) — ${c.motivo}`)
-            .join('; ');
-          document.getElementById('adicional-continuity-msg').textContent =
-            `El colaborador ${colabAdic ? colabAdic.nombre : ccAdicional} presenta continuidad operativa: ${detalle}. ¿Desea confirmar la asignación de este adicional continuo o cancelar?`;
-          continuityBox.classList.remove('hidden');
-          if (defaultModalActions) defaultModalActions.classList.add('hidden');
-          return;
-        }
-      }
-
-      data.turnos[puestoId][isoDate][franja] = {
-        estado: 'ADICIONAL',
-        cc: ccAdicional,
-        color: 'adicional',
-        horarioCustom,
-        nota: nota || 'Turno adicional cubierto por colaborador de zona',
-      };
-
-      // Quitar de la celda DESCANSO al colaborador cuando hace adicional estando descansando
-      ViseStorage.limpiarDescansoPorAdicional(data, ccAdicional, isoDate);
-    } else if (estado === 'NO_PRESTADO') {
-      const prevCC = data.turnos[puestoId][isoDate][franja]?.cc || '';
-      data.turnos[puestoId][isoDate][franja] = {
-        estado: 'NO_PRESTADO',
-        cc: prevCC,
-        color: 'no-prestado',
-        horarioCustom: '',
-        nota: nota || 'Servicio no prestado',
-      };
-    } else {
-      data.turnos[puestoId][isoDate][franja] = {
-        estado: 'VACIO',
-        cc: '',
-        color: 'vacio',
-        horarioCustom: '',
-        nota: '',
-      };
+      groupColab.classList.remove('hidden');
+      const activos = data.colaboradores
+        .filter((c) => c.estado === 'ACTIVO')
+        .sort((a, b) => a.nombre.localeCompare(b.nombre));
+      colabSel.innerHTML = activos
+        .map((c) => `<option value="${c.cc}">${c.nombre} (${c.cc})</option>`)
+        .join('');
+      if (preselectCC) colabSel.value = preselectCC;
+    } else if (estado === 'DISPONIBLE') {
+      groupDisp.classList.remove('hidden');
     }
-
-    hideContinuityPrompt();
-    ViseStorage.save(data);
-    modal.classList.add('hidden');
-    renderDashboard();
   }
 
-  document.getElementById('btn-close-modal').addEventListener('click', () => {
-    hideContinuityPrompt();
-    modal.classList.add('hidden');
-  });
-  document.getElementById('btn-cancel-modal').addEventListener('click', () => {
-    hideContinuityPrompt();
-    modal.classList.add('hidden');
-  });
+  function commitShiftSave() {
+    if (!editingShiftContext) return;
+    const estado = document.getElementById('edit-shift-estado').value;
+    const cc = document.getElementById('edit-shift-cc').value;
+    const dispCC = document.getElementById('edit-disp-cc').value;
+    const dispNombre = document.getElementById('edit-disp-nombre').value;
+    const horarioCustom = document.getElementById('edit-shift-horario').value;
+    const nota = document.getElementById('edit-shift-nota').value;
 
-  if (document.getElementById('btn-confirm-adicional-continuo')) {
-    document.getElementById('btn-confirm-adicional-continuo').addEventListener('click', () => {
-      persistShiftEdit(true);
+    ViseStorage.updateShiftCell({
+      puestoId: editingShiftContext.puestoId,
+      dateIso: editingShiftContext.dateIso,
+      franja: editingShiftContext.franja,
+      estado,
+      cc,
+      dispCC,
+      dispNombre,
+      horarioCustom,
+      nota,
     });
+
+    document.getElementById('modal-edit-shift').classList.add('hidden');
+    editingShiftContext = null;
+    refreshAllViews();
   }
 
-  if (document.getElementById('btn-cancel-adicional-continuo')) {
-    document.getElementById('btn-cancel-adicional-continuo').addEventListener('click', () => {
-      hideContinuityPrompt();
-      modal.classList.add('hidden');
-    });
-  }
+  // ==================== TAB 2: PUESTOS Y COLABORADORES ====================
+  function renderPersonalTab() {
+    const data = ViseStorage.loadData();
+    const puestosVisibles =
+      currentSession.rol === 'COORDINADOR'
+        ? data.puestos.filter((p) => p.zona === activeZona)
+        : data.puestos.filter((p) => p.zona === currentSession.zona);
 
-  document.getElementById('form-edit-shift').addEventListener('submit', (e) => {
-    e.preventDefault();
-    persistShiftEdit(false);
-  });
-
-  // ==================== PESTAÑA 2: PUESTOS Y COLABORADORES ====================
-  function updateSwapColaboradoresSelects() {
-    const swapPuestoSel = document.getElementById('swap-puesto');
-    const swapColabA = document.getElementById('swap-colab-a');
-    const swapColabB = document.getElementById('swap-colab-b');
-    if (!swapPuestoSel || !swapColabA || !swapColabB) return;
-
-    const data = ViseStorage.load();
-    const puestoId = swapPuestoSel.value;
-    const colabs = ViseStorage.sortColaboradoresByColor(
-      data.colaboradores.filter((c) => c.puestoId === puestoId && c.estado === 'ACTIVO')
-    );
-
-    const optionsHtml =
-      colabs.length === 0
-        ? `<option value="">-- Sin colaboradores activos en este puesto --</option>`
-        : colabs
+    document.getElementById('tbody-puestos').innerHTML =
+      puestosVisibles.length === 0
+        ? `<tr><td colspan="5">No hay puestos registrados en esta zona.</td></tr>`
+        : puestosVisibles
             .map(
-              (c) =>
-                `<option value="${c.id}">[${c.color.toUpperCase()}] ${c.nombre} (${c.cc})</option>`
+              (p) => `
+              <tr>
+                <td>${p.zona}</td>
+                <td><strong>${p.codigo}</strong></td>
+                <td>${p.nombre}</td>
+                <td>${p.tipo}</td>
+                <td>
+                  <button type="button" class="btn btn-primary btn-sm btn-edit-puesto" data-id="${p.id}">Editar</button>
+                  <button type="button" class="btn btn-danger btn-sm btn-del-puesto" data-id="${p.id}">Eliminar</button>
+                </td>
+              </tr>`
             )
             .join('');
 
-    swapColabA.innerHTML = optionsHtml;
-    swapColabB.innerHTML = optionsHtml;
-    if (colabs.length >= 2) {
-      swapColabA.value = colabs[0].id;
-      swapColabB.value = colabs[1].id;
-    }
-  }
-
-  function renderPersonalTab() {
-    const data = ViseStorage.load();
-    const selZonaPuesto = document.getElementById('puesto-zona');
-
-    if (state.currentUser.rol === 'SUPERVISOR') {
-      selZonaPuesto.innerHTML = `<option value="${state.currentUser.zona}">${state.currentUser.zona}</option>`;
-      selZonaPuesto.disabled = true;
-    } else {
-      selZonaPuesto.innerHTML = ViseStorage.ZONAS.map(
-        (z) => `<option value="${z}">${z}</option>`
-      ).join('');
-      selZonaPuesto.disabled = false;
-    }
-
-    const puestosVisibles = getVisiblePuestos(data, false);
-    document.getElementById('tbody-puestos').innerHTML = puestosVisibles
-      .map(
-        (p) => `
-        <tr>
-          <td><strong>${p.zona}</strong></td>
-          <td><strong>${p.codigo}</strong></td>
-          <td>${p.nombre}</td>
-          <td>${formatTipoPuestoBadge(p.tipo)}</td>
-          <td>
-            <button class="btn btn-secondary btn-sm btn-edit-puesto" data-id="${p.id}">Editar</button>
-            <button class="btn btn-danger btn-sm btn-del-puesto" data-id="${p.id}">Eliminar</button>
-          </td>
-        </tr>`
-      )
+    const colabPuestoSel = document.getElementById('colab-puesto');
+    const swapPuestoSel = document.getElementById('swap-puesto');
+    const optionsPuestos = puestosVisibles
+      .map((p) => `<option value="${p.id}">[${p.zona}] ${p.nombre}</option>`)
       .join('');
+    colabPuestoSel.innerHTML = optionsPuestos;
+    swapPuestoSel.innerHTML = optionsPuestos;
+
+    const puestosIds = new Set(puestosVisibles.map((p) => p.id));
+    const colabsVisibles = ViseStorage.sortColaboradoresByColor(
+      data.colaboradores.filter((c) => puestosIds.has(c.puestoId))
+    );
+
+    document.getElementById('tbody-colaboradores').innerHTML =
+      colabsVisibles.length === 0
+        ? `<tr><td colspan="7">No hay colaboradores registrados en esta zona.</td></tr>`
+        : colabsVisibles
+            .map((c) => {
+              const p = data.puestos.find((x) => x.id === c.puestoId);
+              return `
+                <tr>
+                  <td><strong>${c.cc}</strong></td>
+                  <td>${c.nombre}</td>
+                  <td>${c.cargo}</td>
+                  <td>${p ? p.nombre : ''}</td>
+                  <td class="color-${c.color}"><strong>${c.color.toUpperCase()}</strong></td>
+                  <td>${c.estado}</td>
+                  <td><button type="button" class="btn btn-danger btn-sm btn-del-colab" data-id="${c.id}">Eliminar</button></td>
+                </tr>`;
+            })
+            .join('');
+
+    syncSwapColaboradoresSelects();
 
     document.querySelectorAll('.btn-edit-puesto').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const p = ViseStorage.load().puestos.find((x) => x.id === btn.dataset.id);
+        const p = ViseStorage.loadData().puestos.find((x) => x.id === btn.dataset.id);
         if (!p) return;
         document.getElementById('puesto-edit-id').value = p.id;
         document.getElementById('puesto-zona').value = p.zona;
         document.getElementById('puesto-codigo').value = p.codigo;
         document.getElementById('puesto-nombre').value = p.nombre;
         document.getElementById('puesto-tipo').value = p.tipo;
-        document.getElementById('btn-cancel-puesto').classList.remove('hidden');
+        document.getElementById('puesto-form-title').textContent = 'Editar Puesto Operativo';
+        document.getElementById('btn-cancel-edit-puesto').classList.remove('hidden');
       });
     });
 
     document.querySelectorAll('.btn-del-puesto').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (confirm('¿Confirma eliminar este puesto y su malla asociada?')) {
-          try {
-            ViseStorage.deletePuesto(btn.dataset.id);
-            renderPersonalTab();
-          } catch (err) {
-            alert(err.message);
-          }
-        }
-      });
-    });
-
-    const puestosOptionsHtml = puestosVisibles
-      .map((p) => `<option value="${p.id}">[${p.zona}] ${p.codigo} - ${p.nombre}</option>`)
-      .join('');
-
-    document.getElementById('colab-puesto').innerHTML = puestosOptionsHtml;
-
-    const swapPuestoSel = document.getElementById('swap-puesto');
-    if (swapPuestoSel) {
-      const prevSwap = swapPuestoSel.value;
-      swapPuestoSel.innerHTML = puestosOptionsHtml;
-      if (prevSwap && puestosVisibles.some((p) => p.id === prevSwap)) {
-        swapPuestoSel.value = prevSwap;
-      }
-      updateSwapColaboradoresSelects();
-    }
-
-    const puestosIdsVisibles = new Set(puestosVisibles.map((p) => p.id));
-    // Ordenar colaboradores por Puesto y luego por color: 1° Gris, 2° Fucsia, 3° Cian
-    const colabsVisibles = data.colaboradores
-      .filter((c) => puestosIdsVisibles.has(c.puestoId))
-      .sort((a, b) => {
-        if (a.puestoId !== b.puestoId) return a.puestoId.localeCompare(b.puestoId);
-        const oa = ViseStorage.COLOR_ORDER[a.color] || 99;
-        const ob = ViseStorage.COLOR_ORDER[b.color] || 99;
-        return oa - ob;
-      });
-
-    document.getElementById('tbody-colaboradores').innerHTML = colabsVisibles
-      .map((c) => {
-        const puesto = data.puestos.find((p) => p.id === c.puestoId);
-        return `
-          <tr>
-            <td><strong>${puesto ? puesto.zona : '-'}</strong></td>
-            <td><strong>${c.cc}</strong></td>
-            <td>${c.nombre}</td>
-            <td>${c.cargo}</td>
-            <td>${puesto ? puesto.nombre : c.puestoId}</td>
-            <td class="color-${c.color}"><strong>${c.color.toUpperCase()}</strong></td>
-            <td>${
-              c.estado === 'ACTIVO'
-                ? `ACTIVO (Desde ${c.fechaIngreso || '-'})`
-                : `RETIRADO (Hasta ${c.fechaRetiro})`
-            }</td>
-            <td>
-              <button class="btn btn-secondary btn-sm btn-edit-colab" data-id="${c.id}">Editar</button>
-              <button class="btn btn-danger btn-sm btn-del-colab" data-id="${c.id}">Eliminar</button>
-            </td>
-          </tr>`;
-      })
-      .join('');
-
-    document.querySelectorAll('.btn-edit-colab').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const col = ViseStorage.load().colaboradores.find((x) => x.id === btn.dataset.id);
-        if (!col) return;
-        document.getElementById('colab-edit-id').value = col.id;
-        document.getElementById('colab-cc').value = col.cc;
-        document.getElementById('colab-nombre').value = col.nombre;
-        document.getElementById('colab-cargo').value = col.cargo;
-        document.getElementById('colab-puesto').value = col.puestoId;
-        document.getElementById('colab-color').value = col.color;
-        document.getElementById('colab-fecha-ingreso').value = col.fechaIngreso || '';
-        document.getElementById('btn-cancel-colab').classList.remove('hidden');
+        if (!confirm('¿Desea eliminar este puesto y su programación asociada?')) return;
+        ViseStorage.deletePuesto(btn.dataset.id);
+        refreshAllViews();
       });
     });
 
     document.querySelectorAll('.btn-del-colab').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (confirm('¿Confirma eliminar este colaborador del sistema?')) {
-          ViseStorage.deleteColaborador(btn.dataset.id);
-          renderPersonalTab();
+        if (!confirm('¿Desea eliminar este colaborador?')) return;
+        ViseStorage.deleteColaborador(btn.dataset.id);
+        refreshAllViews();
+      });
+    });
+  }
+
+  function syncSwapColaboradoresSelects() {
+    const data = ViseStorage.loadData();
+    const puestoId = document.getElementById('swap-puesto').value;
+    const colabs = ViseStorage.sortColaboradoresByColor(
+      data.colaboradores.filter((c) => c.puestoId === puestoId && c.estado === 'ACTIVO')
+    );
+    const opts = colabs
+      .map((c) => `<option value="${c.id}">${c.nombre} (${c.color.toUpperCase()})</option>`)
+      .join('');
+    document.getElementById('swap-colab-a').innerHTML = opts;
+    document.getElementById('swap-colab-b').innerHTML = opts;
+    if (colabs.length >= 2) {
+      document.getElementById('swap-colab-b').selectedIndex = 1;
+    }
+  }
+
+  // ==================== TAB 3: GENERADOR ====================
+  function renderGeneradorTab() {
+    const data = ViseStorage.loadData();
+    const puestosZona = data.puestos.filter((p) => p.zona === activeZona);
+    const genSel = document.getElementById('gen-puesto');
+    const prevVal = genSel.value;
+    genSel.innerHTML = puestosZona
+      .map((p) => `<option value="${p.id}">[${p.zona}] ${p.nombre} (${p.tipo})</option>`)
+      .join('');
+    if (prevVal && puestosZona.some((p) => p.id === prevVal)) {
+      genSel.value = prevVal;
+    }
+    renderGeneradorCiclosInputs();
+  }
+
+  function renderGeneradorCiclosInputs() {
+    const data = ViseStorage.loadData();
+    const puestoId = document.getElementById('gen-puesto').value;
+    const modo = document.getElementById('gen-modo-ciclo').value;
+    const container = document.getElementById('gen-ciclos-container');
+
+    if (!puestoId) {
+      container.innerHTML = '<p style="margin-top:10px; font-size:0.85rem;">Cree primero un puesto en esta zona.</p>';
+      return;
+    }
+
+    const puesto = data.puestos.find((p) => p.id === puestoId);
+    const colabs = ViseStorage.sortColaboradoresByColor(
+      data.colaboradores.filter((c) => c.puestoId === puestoId && c.estado === 'ACTIVO')
+    );
+
+    if (modo === 'CONTINUAR') {
+      container.innerHTML = `<p style="margin-top:10px; font-size:0.85rem; color:#1e3a8a;"><strong>Modo Continuidad:</strong> El sistema detectará en qué día del ciclo terminó cada colaborador al cierre de la quincena anterior y continuará la secuencia automáticamente.</p>`;
+      return;
+    }
+
+    if (colabs.length === 0) {
+      container.innerHTML = `<p style="margin-top:10px; font-size:0.85rem;">Este puesto no tiene colaboradores activos asignados.</p>`;
+      return;
+    }
+
+    const cicloOpts =
+      puesto && puesto.tipo === '5x2'
+        ? `
+          <option value="0">Día 1 (Turno Día)</option>
+          <option value="1">Día 2 (Turno Día)</option>
+          <option value="2">Día 3 (Turno Día)</option>
+          <option value="3">Día 4 (Turno Día)</option>
+          <option value="4">Día 5 (Turno Día)</option>
+          <option value="5">Día 6 (Descanso)</option>
+          <option value="6">Día 7 (Descanso)</option>
+        `
+        : `
+          <option value="0">Día 1 (1er Turno Día 06:00-18:00)</option>
+          <option value="1">Día 2 (2do Turno Día 06:00-18:00)</option>
+          <option value="2">Día 3 (1er Turno Noche 18:00-06:00)</option>
+          <option value="3">Día 4 (2do Turno Noche 18:00-06:00)</option>
+          <option value="4">Día 5 (1er Descanso)</option>
+          <option value="5">Día 6 (2do Descanso)</option>
+        `;
+
+    container.innerHTML = `
+      <div class="form-grid" style="margin-top:12px;">
+        ${colabs
+          .map(
+            (c) => `
+            <div class="form-group">
+              <label>${c.nombre} (${c.color.toUpperCase()})</label>
+              <select class="gen-colab-start" data-cc="${c.cc}">
+                ${cicloOpts}
+              </select>
+            </div>`
+          )
+          .join('')}
+      </div>`;
+  }
+
+  // ==================== TAB 4: NOVEDADES (REGISTRO Y EDICIÓN) ====================
+  function renderNovedadesTab() {
+    const data = ViseStorage.loadData();
+    const puestosVisibles =
+      currentSession.rol === 'COORDINADOR'
+        ? data.puestos
+        : data.puestos.filter((p) => p.zona === currentSession.zona);
+    const puestosIdsVisibles = new Set(puestosVisibles.map((p) => p.id));
+
+    const colabs = data.colaboradores
+      .filter((c) => puestosIdsVisibles.has(c.puestoId) && c.estado === 'ACTIVO')
+      .sort((a, b) => a.nombre.localeCompare(b.nombre));
+
+    document.getElementById('nov-cc').innerHTML =
+      `<option value="">-- Seleccione colaborador --</option>` +
+      colabs
+        .map((c) => {
+          const p = data.puestos.find((x) => x.id === c.puestoId);
+          return `<option value="${c.cc}">${c.nombre} (${c.cc}) - ${p ? p.nombre : ''}</option>`;
+        })
+        .join('');
+
+    const novedadesVisibles = data.novedades.filter((n) => puestosIdsVisibles.has(n.puestoId));
+    document.getElementById('tbody-historial-novedades').innerHTML =
+      novedadesVisibles.length === 0
+        ? `<tr><td colspan="8">No hay novedades registradas.</td></tr>`
+        : novedadesVisibles
+            .map((n) => {
+              const p = data.puestos.find((x) => x.id === n.puestoId);
+              const rango =
+                n.fechaInicio === n.fechaFin
+                  ? ColombiaHolidays.formatDDMMYYYY(n.fechaInicio)
+                  : `${ColombiaHolidays.formatDDMMYYYY(n.fechaInicio)} - ${ColombiaHolidays.formatDDMMYYYY(n.fechaFin)}`;
+              return `
+                <tr>
+                  <td><strong>${rango}</strong></td>
+                  <td><strong>${n.turno || 'Según malla'}</strong></td>
+                  <td>${p ? `[${p.zona}] ${p.nombre}` : ''}</td>
+                  <td>${n.cc}</td>
+                  <td>${n.nombre}</td>
+                  <td><strong>${n.tipo}</strong></td>
+                  <td>${n.observacion || '<em>Sin observación</em>'}</td>
+                  <td style="white-space:nowrap;">
+                    <button type="button" class="btn btn-primary btn-sm btn-edit-nov" data-id="${n.id}">
+                      <i class="fa-solid fa-pen"></i> Editar
+                    </button>
+                    <button type="button" class="btn btn-danger btn-sm btn-del-nov" data-id="${n.id}">
+                      <i class="fa-solid fa-trash"></i> Borrar
+                    </button>
+                  </td>
+                </tr>`;
+            })
+            .join('');
+
+    document.querySelectorAll('.btn-edit-nov').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        openEditNovedadModal(btn.dataset.id);
+      });
+    });
+
+    document.querySelectorAll('.btn-del-nov').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!confirm('¿Eliminar esta novedad y restaurar los turnos afectados?')) return;
+        ViseStorage.deleteNovedad(btn.dataset.id);
+        refreshAllViews();
+      });
+    });
+  }
+
+  function openEditNovedadModal(novId) {
+    const data = ViseStorage.loadData();
+    const nov = data.novedades.find((n) => n.id === novId);
+    if (!nov) return;
+
+    document.getElementById('edit-nov-id').value = nov.id;
+    document.getElementById('edit-nov-colab-label').textContent =
+      `Colaborador: ${nov.nombre} (CC: ${nov.cc})`;
+    document.getElementById('edit-nov-tipo').value = nov.tipo;
+    document.getElementById('edit-nov-turno').value =
+      nov.turno === '06:00 - 18:00' || nov.turno === '18:00 - 06:00' ? nov.turno : 'AUTO';
+    document.getElementById('edit-nov-fecha-inicio').value = nov.fechaInicio;
+    document.getElementById('edit-nov-fecha-fin').value = nov.fechaFin;
+    document.getElementById('edit-nov-observacion').value = nov.observacion || '';
+
+    document.getElementById('modal-edit-novedad').classList.remove('hidden');
+  }
+
+  // ==================== TAB 5: REPORTE INDIVIDUAL ====================
+  function renderIndividualTab() {
+    const data = ViseStorage.loadData();
+    const puestosVisibles =
+      currentSession.rol === 'COORDINADOR'
+        ? data.puestos
+        : data.puestos.filter((p) => p.zona === currentSession.zona);
+    const puestosIds = new Set(puestosVisibles.map((p) => p.id));
+
+    const colabs = data.colaboradores
+      .filter((c) => puestosIds.has(c.puestoId))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre));
+
+    const sel = document.getElementById('ind-colaborador');
+    const prev = sel.value;
+    sel.innerHTML = colabs
+      .map((c) => `<option value="${c.cc}">${c.nombre} (${c.cc})</option>`)
+      .join('');
+    if (prev && colabs.some((c) => c.cc === prev)) {
+      sel.value = prev;
+    }
+
+    const cc = sel.value;
+    const quincenaMode = document.getElementById('ind-quincena').value;
+    const target = document.getElementById('individual-calendar-printable');
+
+    if (!cc) {
+      target.innerHTML = '<p>Seleccione un colaborador para visualizar su calendario.</p>';
+      return;
+    }
+
+    const { colab, dates, eventosPorFecha } = ViseReports.getEmpleadoCalendarioData(
+      data,
+      cc,
+      currentYear,
+      currentMonth,
+      quincenaMode
+    );
+    if (!colab) return;
+
+    const firstParts = dates[0].iso.split('-').map(Number);
+    const firstDay = new Date(firstParts[0], firstParts[1] - 1, firstParts[2]).getDay();
+    const offset = firstDay === 0 ? 6 : firstDay - 1;
+
+    let cellsHtml = '';
+    for (let i = 0; i < offset; i++) {
+      cellsHtml += `<div class="ind-cal-cell empty-pad"></div>`;
+    }
+
+    dates.forEach((dObj) => {
+      const evs = eventosPorFecha[dObj.iso] || [];
+      const badges =
+        evs.length === 0
+          ? `<span class="cal-badge cal-turno-descanso">SIN PROGRAMACIÓN</span>`
+          : evs
+              .map(
+                (e) =>
+                  `<div class="cal-badge ${e.cssClass}">${e.texto}${e.puesto ? `<br><small>${e.puesto}</small>` : ''}</div>`
+              )
+              .join('');
+
+      cellsHtml += `
+        <div class="ind-cal-cell">
+          <div class="ind-cal-num ${dObj.isRed ? 'text-holiday-red' : ''}">${dObj.dayNumber}</div>
+          ${badges}
+        </div>`;
+    });
+
+    target.innerHTML = `
+      <div class="ind-cal-header">
+        <div>
+          <strong>${colab.nombre}</strong> · CC: ${colab.cc} · ${colab.cargo}
+        </div>
+        <div>Periodo: ${dates[0].formatted} al ${dates[dates.length - 1].formatted}</div>
+      </div>
+      <div class="ind-cal-grid">
+        <div class="ind-cal-dayname">LUNES</div>
+        <div class="ind-cal-dayname">MARTES</div>
+        <div class="ind-cal-dayname">MIÉRCOLES</div>
+        <div class="ind-cal-dayname">JUEVES</div>
+        <div class="ind-cal-dayname">VIERNES</div>
+        <div class="ind-cal-dayname">SÁBADO</div>
+        <div class="ind-cal-dayname text-holiday-red">DOMINGO</div>
+        ${cellsHtml}
+      </div>`;
+  }
+
+  // ==================== TAB 6: REPORTES WHATSAPP CLIENTE (2H ANTES DEL SIGUIENTE TURNO) ====================
+  function formatPersonName(fullName) {
+    if (!fullName) return 'Sin asignar';
+    return fullName
+      .trim()
+      .split(/\s+/)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+      .join(' ');
+  }
+
+  function normalizeText(str) {
+    return (str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toUpperCase()
+      .trim();
+  }
+
+  /**
+   * Ventana de anticipación de 2 horas para los 3 reportes:
+   * - 04:00 a 15:59 -> Proyecta Turno Diurno (06:00 - 18:00) y Relevo 05:30 del día refDateIso
+   * - 16:00 a 23:59 -> Proyecta Turno Nocturno (18:00 - 06:00) y Relevo 17:30 del día refDateIso
+   * - 00:00 a 03:59 -> Mantiene Turno Nocturno (18:00 - 06:00) y Relevo 17:30 del día anterior (si es hoy)
+   */
+  function getReporteWindow2H(refDateIso) {
+    const now = new Date();
+    const mins = now.getHours() * 60 + now.getMinutes();
+    const todayIso = getLocalIsoDate(now);
+
+    if (mins >= 240 && mins < 960) {
+      return {
+        targetIso: refDateIso,
+        franja: '06:00 - 18:00',
+        esNocturno: false,
+        horaRelevo: '05:30',
+        statusBadge: 'Actualizado 2h antes (04:00) · Siguiente/En curso: Diurno (06:00 - 18:00)',
+        relevoBadge: 'Actualizado 2h antes (04:00) · Relevo Supervisores 05:30',
+      };
+    }
+
+    if (mins >= 960) {
+      return {
+        targetIso: refDateIso,
+        franja: '18:00 - 06:00',
+        esNocturno: true,
+        horaRelevo: '17:30',
+        statusBadge: 'Actualizado 2h antes (16:00) · Siguiente/En curso: Nocturno (18:00 - 06:00)',
+        relevoBadge: 'Actualizado 2h antes (16:00) · Relevo Supervisores 17:30',
+      };
+    }
+
+    // Madrugada 00:00 - 03:59 (antes de las 04:00 aún corresponde al nocturno que inició ayer)
+    const targetIso =
+      refDateIso === todayIso ? ColombiaHolidays.addDaysIso(refDateIso, -1) : refDateIso;
+
+    return {
+      targetIso,
+      franja: '18:00 - 06:00',
+      esNocturno: true,
+      horaRelevo: '17:30',
+      statusBadge: 'Turno Nocturno vigente (18:00 - 06:00) · Cambia a Diurno a las 04:00',
+      relevoBadge: 'Relevo Nocturno vigente (17:30) · Cambia a Relevo 05:30 a las 04:00',
+    };
+  }
+
+  function getAssignedPersonInSlot(data, puestoId, dateIso, franja) {
+    const cell = data.turnos?.[puestoId]?.[dateIso]?.[franja];
+    if (!cell || cell.estado === 'VACIO') return 'Sin asignar';
+    if (cell.estado === 'NO_PRESTADO') return 'Sin cobertura (No prestado)';
+    if (cell.estado === 'DISPONIBLE') {
+      if (cell.dispNombre) return formatPersonName(cell.dispNombre);
+      if (cell.dispCC) {
+        const c = data.colaboradores.find((x) => x.cc === cell.dispCC);
+        return c ? formatPersonName(c.nombre) : cell.dispCC;
+      }
+      return 'Disponible asignado';
+    }
+    if (cell.cc) {
+      const colab = data.colaboradores.find((c) => c.cc === cell.cc);
+      return colab ? formatPersonName(colab.nombre) : cell.cc;
+    }
+    return 'Sin asignar';
+  }
+
+  function isCentroControlPuesto(data, puesto) {
+    const normName = normalizeText(puesto.nombre);
+    if (
+      normName.startsWith('CC ') ||
+      normName.includes('CENTRO DE CONTROL') ||
+      normName.includes('CENTROS DE CONTROL')
+    ) {
+      return true;
+    }
+    const ccKeywords = [
+      'CEREZO',
+      'SAN MARINO',
+      'BETANIA',
+      'BOUQUETERA',
+      'PRADERA',
+      'KIMBAYA',
+    ];
+    if (ccKeywords.some((k) => normName.includes(k))) return true;
+
+    const colabsPuesto = data.colaboradores.filter((c) => c.puestoId === puesto.id);
+    return (
+      colabsPuesto.length > 0 &&
+      colabsPuesto.every((c) => c.cargo === 'Operador de medios tecnológicos')
+    );
+  }
+
+  function isSupervisorPuesto(data, puesto) {
+    const normName = normalizeText(puesto.nombre);
+    if (normName.includes('SUPERVISOR')) return true;
+    const colabsPuesto = data.colaboradores.filter((c) => c.puestoId === puesto.id);
+    return colabsPuesto.length > 0 && colabsPuesto.every((c) => c.cargo === 'Supervisor');
+  }
+
+  function formatCentroControlLabel(nombre) {
+    const clean = nombre
+      .replace(/^CC\s*[-:]?\s*/i, '')
+      .replace(/^CENTRO\s+DE\s+CONTROL\s*[-:]?\s*/i, '')
+      .trim();
+    return formatPersonName(clean);
+  }
+
+  function formatFincaPuestoLabel(nombre) {
+    const norm = normalizeText(nombre);
+    if (norm.includes('PORTERIA') && norm.includes('1')) return 'Portería #️⃣1';
+    if (norm.includes('PORTERIA') && norm.includes('3')) return 'Portería  #️⃣3';
+    return formatPersonName(nombre);
+  }
+
+  function findSupervisorForShift(data, zona, dateIso, franja) {
+    const puestosZona = data.puestos.filter((p) => p.zona === zona);
+    for (const p of puestosZona) {
+      if (isSupervisorPuesto(data, p)) {
+        const person = getAssignedPersonInSlot(data, p.id, dateIso, franja);
+        if (person !== 'Sin asignar') return person;
+      }
+    }
+    const supColabs = data.colaboradores.filter((c) => c.cargo === 'Supervisor');
+    for (const p of puestosZona) {
+      const cell = data.turnos?.[p.id]?.[dateIso]?.[franja];
+      if (!cell) continue;
+      if ((cell.estado === 'TITULAR' || cell.estado === 'ADICIONAL') && cell.cc) {
+        const match = supColabs.find((s) => s.cc === cell.cc);
+        if (match) return formatPersonName(match.nombre);
+      }
+      if (cell.estado === 'DISPONIBLE' && cell.dispCC) {
+        const match = supColabs.find((s) => s.cc === cell.dispCC);
+        if (match) return formatPersonName(match.nombre);
+      }
+    }
+    return 'Sin asignar';
+  }
+
+  function buildReportePersonalEnServicio(data, refDateIso, jornadaMode) {
+    const win = getReporteWindow2H(refDateIso);
+    const targetIso = jornadaMode === 'AUTO' ? win.targetIso : refDateIso;
+    const franja = jornadaMode === 'AUTO' ? win.franja : jornadaMode;
+    const statusBadge =
+      jornadaMode === 'AUTO'
+        ? win.statusBadge
+        : `Modo manual seleccionado · ${franja === '06:00 - 18:00' ? 'Diurno' : 'Nocturno'} (${franja})`;
+
+    const esNocturno = franja === '18:00 - 06:00';
+    const saludo = esNocturno
+      ? 'Buenas tardes, a la hora se reporta dispositivo de vigilancia y seguridad Sunshine, personal asignado en servicio nocturno.'
+      : 'Buenos días, a la hora se reporta dispositivo de vigilancia y seguridad Sunshine, personal asignado en servicio diurno.';
+
+    const puestosNemocon = data.puestos.filter((p) => p.zona === ZONA_NEMOCON);
+    const puestosFincas = puestosNemocon.filter(
+      (p) => !isCentroControlPuesto(data, p) && !isSupervisorPuesto(data, p)
+    );
+    const puestosCC = puestosNemocon.filter((p) => isCentroControlPuesto(data, p));
+
+    const fincasLines =
+      puestosFincas.length === 0
+        ? [
+            'Portería #️⃣1: Sin asignar.',
+            'Portería  #️⃣3: Sin asignar.',
+            'Santa Catalina: Sin asignar.',
+            'Astral: Sin asignar.',
+          ]
+        : puestosFincas.map((p) => {
+            const label = formatFincaPuestoLabel(p.nombre);
+            const person = getAssignedPersonInSlot(data, p.id, targetIso, franja);
+            return `${label}: ${person}.`;
+          });
+
+    const ccLines =
+      puestosCC.length === 0
+        ? ['Sin centros de control registrados.']
+        : puestosCC.map((p) => {
+            const label = formatCentroControlLabel(p.nombre);
+            const person = getAssignedPersonInSlot(data, p.id, targetIso, franja);
+            return `${label}: ${person}.`;
+          });
+
+    const supervisorName = findSupervisorForShift(data, ZONA_NEMOCON, targetIso, franja);
+
+    const text = [
+      `${ColombiaHolidays.formatDDMMYYYY(targetIso)} `,
+      '',
+      saludo,
+      '',
+      '✳️*Santa María:* ',
+      '',
+      ...fincasLines.flatMap((line) => [line, '']),
+      '✳️ Centros de control',
+      '',
+      ...ccLines.flatMap((line) => [line, '']),
+      `Supervisor: ${supervisorName}.`,
+    ].join('\n');
+
+    return { text, statusBadge };
+  }
+
+  function buildReporteOMTSiguienteTurno(data, refDateIso, jornadaMode) {
+    const win = getReporteWindow2H(refDateIso);
+    const targetIso = jornadaMode === 'AUTO' ? win.targetIso : refDateIso;
+    const franja = jornadaMode === 'AUTO' ? win.franja : jornadaMode;
+    const statusBadge =
+      jornadaMode === 'AUTO'
+        ? win.statusBadge
+        : `Modo manual seleccionado · ${franja === '06:00 - 18:00' ? 'Diurno' : 'Nocturno'} (${franja})`;
+
+    const esNocturno = franja === '18:00 - 06:00';
+    const saludo = esNocturno
+      ? 'Buenas tardes, reporto personal asignado en Centros de Control Sunshine Bouquet servicio nocturno.'
+      : 'Buenos días, reporto personal asignado en Centros de Control Sunshine Bouquet servicio diurno.';
+
+    const puestosCC = data.puestos.filter(
+      (p) => p.zona === ZONA_NEMOCON && isCentroControlPuesto(data, p)
+    );
+
+    const ccLines =
+      puestosCC.length === 0
+        ? ['Sin centros de control configurados en Nemocón - Suesca y CC.']
+        : puestosCC.map((p) => {
+            const label = formatCentroControlLabel(p.nombre);
+            const person = getAssignedPersonInSlot(data, p.id, targetIso, franja);
+            return `${label}: ${person}.`;
+          });
+
+    const text = [
+      ColombiaHolidays.formatDDMMYYYY(targetIso),
+      '',
+      saludo,
+      '',
+      ...ccLines.flatMap((line, idx) => (idx < ccLines.length - 1 ? [line, ''] : [line])),
+    ].join('\n');
+
+    return { text, statusBadge };
+  }
+
+  function buildReporteCambioSupervisores(data, refDateIso, relevoMode) {
+    const win = getReporteWindow2H(refDateIso);
+    const targetIso = relevoMode === 'AUTO' ? win.targetIso : refDateIso;
+    const horaRelevo = relevoMode === 'AUTO' ? win.horaRelevo : relevoMode;
+    const statusBadge =
+      relevoMode === 'AUTO'
+        ? win.relevoBadge
+        : `Modo manual seleccionado · Relevo Supervisores ${horaRelevo}`;
+
+    let saliente = 'Sin asignar';
+    let entrante = 'Sin asignar';
+
+    if (horaRelevo === '05:30') {
+      const prevIso = ColombiaHolidays.addDaysIso(targetIso, -1);
+      saliente = findSupervisorForShift(data, ZONA_NEMOCON, prevIso, '18:00 - 06:00');
+      entrante = findSupervisorForShift(data, ZONA_NEMOCON, targetIso, '06:00 - 18:00');
+    } else {
+      saliente = findSupervisorForShift(data, ZONA_NEMOCON, targetIso, '06:00 - 18:00');
+      entrante = findSupervisorForShift(data, ZONA_NEMOCON, targetIso, '18:00 - 06:00');
+    }
+
+    const text = [
+      `${ColombiaHolidays.formatDDMMYYYY(targetIso)} `,
+      '',
+      horaRelevo,
+      ' ',
+      'Ubicación: Finca Santa María',
+      '',
+      'Actividades realizadas:',
+      'Se realiza el respectivo cambio de turno de supervisores zona Nemocón -  Suesca.',
+      '',
+      `➡️ SALIENTE: ${saliente}`,
+      '',
+      `⬅️ ENTRANTE: ${entrante}`,
+      '',
+      '✍🏼 Enterado de consignas y novedades del servicio.',
+    ].join('\n');
+
+    return { text, statusBadge };
+  }
+
+  function renderReportesTab() {
+    const data = ViseStorage.loadData();
+    const refInput = document.getElementById('rep-fecha-ref');
+    const refDateIso = refInput && refInput.value ? refInput.value : getLocalIsoDate();
+
+    // El reporte de OMTS solo lo maneja la zona NEMOCÓN - SUESCA Y CC (y el Coordinador)
+    const cardOmt = document.getElementById('card-reporte-omt');
+    if (
+      currentSession &&
+      currentSession.rol === 'SUPERVISOR' &&
+      currentSession.zona !== ZONA_NEMOCON
+    ) {
+      cardOmt.classList.add('hidden');
+    } else {
+      cardOmt.classList.remove('hidden');
+    }
+
+    const servicioJornada = document.getElementById('rep-servicio-jornada').value;
+    const omtJornada = document.getElementById('rep-omt-jornada').value;
+    const relevoMode = document.getElementById('rep-sup-relevo').value;
+
+    const servRes = buildReportePersonalEnServicio(data, refDateIso, servicioJornada);
+    document.getElementById('rep-text-servicio').textContent = servRes.text;
+    document.getElementById('rep-servicio-status-badge').textContent = servRes.statusBadge;
+
+    const omtRes = buildReporteOMTSiguienteTurno(data, refDateIso, omtJornada);
+    document.getElementById('rep-text-omt').textContent = omtRes.text;
+    document.getElementById('rep-omt-status-badge').textContent = omtRes.statusBadge;
+
+    const supRes = buildReporteCambioSupervisores(data, refDateIso, relevoMode);
+    document.getElementById('rep-text-supervisores').textContent = supRes.text;
+    document.getElementById('rep-sup-status-badge').textContent = supRes.statusBadge;
+  }
+
+  // ==================== EVENTOS E INICIALIZACIÓN ====================
+  function bindEvents() {
+    document.getElementById('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById('login-error');
+      errBox.classList.add('hidden');
+      try {
+        const session = ViseStorage.login(
+          document.getElementById('login-user').value,
+          document.getElementById('login-pass').value
+        );
+        applySessionUI(session);
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove('hidden');
+      }
+    });
+
+    document.querySelectorAll('.btn-quick').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById('login-user').value = btn.dataset.u;
+        document.getElementById('login-pass').value = btn.dataset.p;
+        document.getElementById('login-form').dispatchEvent(new Event('submit'));
+      });
+    });
+
+    document.getElementById('btn-logout').addEventListener('click', () => {
+      ViseStorage.logout();
+      location.reload();
+    });
+
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      ViseStorage.exportBackupJSON();
+    });
+
+    document.getElementById('btn-import-json').addEventListener('click', () => {
+      document.getElementById('input-import-json').click();
+    });
+
+    document.getElementById('input-import-json').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        showLoader('Restaurando respaldo JSON...');
+        await ViseStorage.importBackupJSON(file);
+        refreshAllViews();
+        alert('Respaldo restaurado correctamente.');
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        hideLoader();
+        e.target.value = '';
+      }
+    });
+
+    document.querySelectorAll('.zone-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.zone-tab').forEach((t) => t.classList.remove('active'));
+        tab.classList.add('active');
+        activeZona = tab.dataset.zona;
+        highlightedCC = null;
+        if (currentSession.rol === 'COORDINADOR') {
+          document.getElementById('puesto-zona').value = activeZona;
+        }
+        refreshAllViews();
+      });
+    });
+
+    document.querySelectorAll('.nav-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-tab').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+        if (btn.dataset.tab === 'reportes') {
+          renderReportesTab();
+        }
+      });
+    });
+
+    document.getElementById('filter-year').addEventListener('change', (e) => {
+      currentYear = Number(e.target.value);
+      refreshAllViews();
+    });
+    document.getElementById('filter-month').addEventListener('change', (e) => {
+      currentMonth = Number(e.target.value);
+      refreshAllViews();
+    });
+    document.getElementById('filter-quincena').addEventListener('change', (e) => {
+      currentQuincena = Number(e.target.value);
+      refreshAllViews();
+    });
+
+    document.getElementById('btn-clear-highlight').addEventListener('click', () => {
+      highlightedCC = null;
+      applyColabHighlight();
+    });
+
+    document.getElementById('btn-export-excel-general').addEventListener('click', () => {
+      const data = ViseStorage.loadData();
+      ViseReports.exportarQuincenaExcel(
+        data,
+        currentYear,
+        currentMonth,
+        currentQuincena,
+        activeZona
+      );
+    });
+
+    document.getElementById('form-puesto').addEventListener('submit', (e) => {
+      e.preventDefault();
+      try {
+        ViseStorage.savePuesto({
+          id: document.getElementById('puesto-edit-id').value,
+          zona: document.getElementById('puesto-zona').value,
+          codigo: document.getElementById('puesto-codigo').value,
+          nombre: document.getElementById('puesto-nombre').value,
+          tipo: document.getElementById('puesto-tipo').value,
+        });
+        e.target.reset();
+        document.getElementById('puesto-edit-id').value = '';
+        document.getElementById('puesto-form-title').textContent = 'Crear Puesto Operativo';
+        document.getElementById('btn-cancel-edit-puesto').classList.add('hidden');
+        document.getElementById('puesto-zona').value = activeZona;
+        refreshAllViews();
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+
+    document.getElementById('btn-cancel-edit-puesto').addEventListener('click', () => {
+      document.getElementById('form-puesto').reset();
+      document.getElementById('puesto-edit-id').value = '';
+      document.getElementById('puesto-form-title').textContent = 'Crear Puesto Operativo';
+      document.getElementById('btn-cancel-edit-puesto').classList.add('hidden');
+      document.getElementById('puesto-zona').value = activeZona;
+    });
+
+    document.getElementById('form-colaborador').addEventListener('submit', (e) => {
+      e.preventDefault();
+      try {
+        ViseStorage.addColaborador({
+          cc: document.getElementById('colab-cc').value,
+          nombre: document.getElementById('colab-nombre').value,
+          cargo: document.getElementById('colab-cargo').value,
+          puestoId: document.getElementById('colab-puesto').value,
+          color: document.getElementById('colab-color').value,
+          fechaIngreso: document.getElementById('colab-ingreso').value,
+        });
+        e.target.reset();
+        refreshAllViews();
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+
+    document.getElementById('swap-puesto').addEventListener('change', syncSwapColaboradoresSelects);
+    document.getElementById('form-swap-tripleta').addEventListener('submit', (e) => {
+      e.preventDefault();
+      try {
+        ViseStorage.intercambiarTripletaColaboradores(
+          document.getElementById('swap-puesto').value,
+          document.getElementById('swap-colab-a').value,
+          document.getElementById('swap-colab-b').value
+        );
+        refreshAllViews();
+        alert('Tripleta / color intercambiado correctamente.');
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+
+    document.getElementById('gen-puesto').addEventListener('change', renderGeneradorCiclosInputs);
+    document.getElementById('gen-modo-ciclo').addEventListener('change', renderGeneradorCiclosInputs);
+    document.getElementById('btn-generar-malla').addEventListener('click', () => {
+      const puestoId = document.getElementById('gen-puesto').value;
+      if (!puestoId) return;
+      const modo = document.getElementById('gen-modo-ciclo').value;
+      const customStarts = {};
+      document.querySelectorAll('.gen-colab-start').forEach((sel) => {
+        customStarts[sel.dataset.cc] = Number(sel.value);
+      });
+
+      if (ViseScheduler.generarProgramacionPuesto) {
+        ViseScheduler.generarProgramacionPuesto({
+          puestoId,
+          year: currentYear,
+          month: currentMonth,
+          quincena: currentQuincena,
+          modo,
+          customStarts,
+        });
+      } else {
+        const data = ViseStorage.loadData();
+        const puesto = data.puestos.find((p) => p.id === puestoId);
+        const startOffsetsMap = {};
+        if (modo === 'MANUAL') {
+          data.colaboradores
+            .filter((c) => c.puestoId === puestoId && c.estado === 'ACTIVO')
+            .forEach((c) => {
+              if (customStarts[c.cc] !== undefined) {
+                startOffsetsMap[c.id] = customStarts[c.cc];
+              }
+            });
+        }
+        ViseScheduler.generarProgramacionAutomatica(
+          puestoId,
+          currentYear,
+          currentMonth,
+          currentQuincena,
+          puesto ? puesto.tipo : '2x2x2',
+          startOffsetsMap
+        );
+      }
+
+      refreshAllViews();
+      alert('Programación generada exitosamente.');
+    });
+
+    document.getElementById('edit-shift-estado').addEventListener('change', () => {
+      syncShiftModalFields();
+    });
+    document.getElementById('btn-close-modal').addEventListener('click', () => {
+      document.getElementById('modal-edit-shift').classList.add('hidden');
+    });
+    document.getElementById('btn-cancel-modal').addEventListener('click', () => {
+      document.getElementById('modal-edit-shift').classList.add('hidden');
+    });
+
+    document.getElementById('form-edit-shift').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!editingShiftContext) return;
+      const estado = document.getElementById('edit-shift-estado').value;
+      const cc = document.getElementById('edit-shift-cc').value;
+
+      if (estado === 'ADICIONAL' && cc) {
+        const data = ViseStorage.loadData();
+        const warn = ViseStorage.verificarContinuidadAdicional(
+          data,
+          cc,
+          editingShiftContext.dateIso,
+          editingShiftContext.franja
+        );
+        if (warn) {
+          document.getElementById('adicional-continuity-msg').textContent = warn;
+          document.getElementById('adicional-continuity-alert').classList.remove('hidden');
+          document.getElementById('modal-default-actions').classList.add('hidden');
+          return;
+        }
+      }
+      commitShiftSave();
+    });
+
+    document.getElementById('btn-confirm-adicional-continuo').addEventListener('click', () => {
+      commitShiftSave();
+    });
+    document.getElementById('btn-cancel-adicional-continuo').addEventListener('click', () => {
+      document.getElementById('adicional-continuity-alert').classList.add('hidden');
+      document.getElementById('modal-default-actions').classList.remove('hidden');
+    });
+
+    document.getElementById('form-novedad').addEventListener('submit', (e) => {
+      e.preventDefault();
+      try {
+        const res = ViseStorage.registrarNovedad({
+          cc: document.getElementById('nov-cc').value,
+          tipo: document.getElementById('nov-tipo').value,
+          turnoManual: document.getElementById('nov-turno').value,
+          fechaInicio: document.getElementById('nov-fecha-inicio').value,
+          fechaFin: document.getElementById('nov-fecha-fin').value,
+          observacion: document.getElementById('nov-observacion').value,
+        });
+        e.target.reset();
+        refreshAllViews();
+        alert(`Novedad registrada (${res.novedad.tipo}) y actualizada en la programación.`);
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+
+    document.getElementById('btn-close-modal-nov').addEventListener('click', () => {
+      document.getElementById('modal-edit-novedad').classList.add('hidden');
+    });
+    document.getElementById('btn-cancel-modal-nov').addEventListener('click', () => {
+      document.getElementById('modal-edit-novedad').classList.add('hidden');
+    });
+    document.getElementById('form-edit-novedad').addEventListener('submit', (e) => {
+      e.preventDefault();
+      try {
+        ViseStorage.editarNovedad({
+          id: document.getElementById('edit-nov-id').value,
+          tipo: document.getElementById('edit-nov-tipo').value,
+          turnoManual: document.getElementById('edit-nov-turno').value,
+          fechaInicio: document.getElementById('edit-nov-fecha-inicio').value,
+          fechaFin: document.getElementById('edit-nov-fecha-fin').value,
+          observacion: document.getElementById('edit-nov-observacion').value,
+        });
+        document.getElementById('modal-edit-novedad').classList.add('hidden');
+        refreshAllViews();
+        alert('Novedad actualizada correctamente.');
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+
+    document.getElementById('ind-colaborador').addEventListener('change', renderIndividualTab);
+    document.getElementById('ind-quincena').addEventListener('change', renderIndividualTab);
+    document.getElementById('btn-export-ind-excel').addEventListener('click', () => {
+      const cc = document.getElementById('ind-colaborador').value;
+      if (!cc) return;
+      ViseReports.exportarCalendarioIndividualExcel(
+        ViseStorage.loadData(),
+        cc,
+        currentYear,
+        currentMonth,
+        document.getElementById('ind-quincena').value
+      );
+    });
+    document.getElementById('btn-export-ind-pdf').addEventListener('click', () => {
+      const cc = document.getElementById('ind-colaborador').value;
+      if (!cc) return;
+      ViseReports.exportarCalendarioIndividualPDF(
+        cc,
+        currentYear,
+        currentMonth,
+        document.getElementById('ind-quincena').value
+      );
+    });
+
+    // Pestaña Reportes WhatsApp
+    document.getElementById('rep-fecha-ref').addEventListener('change', renderReportesTab);
+    document.getElementById('rep-servicio-jornada').addEventListener('change', renderReportesTab);
+    document.getElementById('rep-omt-jornada').addEventListener('change', renderReportesTab);
+    document.getElementById('rep-sup-relevo').addEventListener('change', renderReportesTab);
+    document.getElementById('btn-refresh-reportes').addEventListener('click', renderReportesTab);
+
+    document.querySelectorAll('.btn-copy-report').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const targetId = btn.dataset.target;
+        const preEl = document.getElementById(targetId);
+        if (!preEl) return;
+
+        try {
+          await navigator.clipboard.writeText(preEl.textContent);
+          const span = btn.querySelector('span');
+          const icon = btn.querySelector('i');
+          btn.classList.add('copied');
+          icon.className = 'fa-solid fa-check';
+          span.textContent = '¡Copiado!';
+          setTimeout(() => {
+            btn.classList.remove('copied');
+            icon.className = 'fa-regular fa-copy';
+            span.textContent = 'Copiar';
+          }, 1800);
+        } catch {
+          const range = document.createRange();
+          range.selectNodeContents(preEl);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+          document.execCommand('copy');
+          sel.removeAllRanges();
         }
       });
     });
   }
 
-  if (document.getElementById('swap-puesto')) {
-    document.getElementById('swap-puesto').addEventListener('change', updateSwapColaboradoresSelects);
-  }
+  function init() {
+    initPeriodSelectors();
+    startClock();
+    bindEvents();
 
-  if (document.getElementById('form-swap-tripleta')) {
-    document.getElementById('form-swap-tripleta').addEventListener('submit', (e) => {
-      e.preventDefault();
-      try {
-        const idA = document.getElementById('swap-colab-a').value;
-        const idB = document.getElementById('swap-colab-b').value;
-        const { colA, colB } = ViseStorage.intercambiarTripletaColaboradores(idA, idB);
-        renderPersonalTab();
-        alert(
-          `Intercambio de tripleta realizado correctamente:\n\n` +
-            `• ${colA.nombre} ahora tiene tripleta ${colA.color.toUpperCase()}\n` +
-            `• ${colB.nombre} ahora tiene tripleta ${colB.color.toUpperCase()}\n\n` +
-            `La programación y el orden visual del puesto se han actualizado.`
-        );
-      } catch (err) {
-        alert(err.message);
-      }
-    });
-  }
-
-  document.getElementById('form-puesto').addEventListener('submit', (e) => {
-    e.preventDefault();
-    try {
-      ViseStorage.savePuesto({
-        id: document.getElementById('puesto-edit-id').value || null,
-        zona: document.getElementById('puesto-zona').value,
-        codigo: document.getElementById('puesto-codigo').value,
-        nombre: document.getElementById('puesto-nombre').value,
-        tipo: document.getElementById('puesto-tipo').value,
-      });
-      e.target.reset();
-      document.getElementById('puesto-edit-id').value = '';
-      document.getElementById('btn-cancel-puesto').classList.add('hidden');
-      renderPersonalTab();
-      alert('Puesto guardado correctamente.');
-    } catch (err) {
-      alert(err.message);
-    }
-  });
-
-  document.getElementById('btn-cancel-puesto').addEventListener('click', () => {
-    document.getElementById('form-puesto').reset();
-    document.getElementById('puesto-edit-id').value = '';
-    document.getElementById('btn-cancel-puesto').classList.add('hidden');
-  });
-
-  document.getElementById('form-colaborador').addEventListener('submit', (e) => {
-    e.preventDefault();
-    try {
-      ViseStorage.saveColaborador({
-        id: document.getElementById('colab-edit-id').value || null,
-        cc: document.getElementById('colab-cc').value,
-        nombre: document.getElementById('colab-nombre').value,
-        cargo: document.getElementById('colab-cargo').value,
-        puestoId: document.getElementById('colab-puesto').value,
-        color: document.getElementById('colab-color').value,
-        fechaIngreso: document.getElementById('colab-fecha-ingreso').value,
-      });
-      e.target.reset();
-      document.getElementById('colab-edit-id').value = '';
-      document.getElementById('btn-cancel-colab').classList.add('hidden');
-      renderPersonalTab();
-      alert('Colaborador guardado exitosamente.');
-    } catch (err) {
-      alert(err.message);
-    }
-  });
-
-  document.getElementById('btn-cancel-colab').addEventListener('click', () => {
-    document.getElementById('form-colaborador').reset();
-    document.getElementById('colab-edit-id').value = '';
-    document.getElementById('btn-cancel-colab').classList.add('hidden');
-  });
-
-  // ==================== PESTAÑA 3: GENERADOR (CONTINUIDAD VS MANUAL) ====================
-  function updateContinuidadUI() {
-    const data = ViseStorage.load();
-    const puestoId = document.getElementById('gen-puesto').value;
-    const y = Number(document.getElementById('gen-year').value);
-    const m = Number(document.getElementById('gen-month').value);
-    const q = Number(document.getElementById('gen-quincena').value);
-    const ciclo = document.getElementById('gen-ciclo').value;
-    const modoSel = document.getElementById('gen-modo-ciclo');
-    const hint = document.getElementById('gen-continuidad-status');
-    const panel = document.getElementById('cycle-start-panel');
-
-    if (!puestoId) {
-      panel.classList.add('hidden');
-      hint.textContent = '';
-      return;
-    }
-
-    const cont = ViseScheduler.calcularContinuidadCicloAnterior(data, puestoId, y, m, q, ciclo);
-    if (cont.found) {
-      hint.textContent =
-        'Se detectó programación en la quincena anterior: puede continuar la secuencia automáticamente o elegir el día inicial manual.';
-    } else {
-      hint.textContent =
-        'Sin programación registrada en la quincena anterior para este puesto: use la Opción 2 para definir el día inicial de cada colaborador.';
-      if (modoSel.value === 'CONTINUAR') {
-        modoSel.value = 'MANUAL_CICLO';
-      }
-    }
-
-    panel.classList.toggle('hidden', modoSel.value !== 'MANUAL_CICLO');
-  }
-
-  function renderCycleStartSelectors() {
-    const data = ViseStorage.load();
-    const puestoId = document.getElementById('gen-puesto').value;
-    const ciclo = document.getElementById('gen-ciclo').value;
-    const listContainer = document.getElementById('gen-colabs-cycle-list');
-
-    if (!puestoId) {
-      listContainer.innerHTML = '<small>No hay puestos regulares disponibles en esta zona.</small>';
-      return;
-    }
-
-    const colabs = ViseStorage.sortColaboradoresByColor(
-      data.colaboradores.filter((c) => c.puestoId === puestoId && c.estado === 'ACTIVO')
-    );
-
-    if (colabs.length === 0) {
-      listContainer.innerHTML =
-        '<small>Este puesto aún no tiene colaboradores activos asignados.</small>';
-      return;
-    }
-
-    const options2x2x2 = [
-      { val: 0, label: 'Día 1 del ciclo (Diurno 06:00-18:00 — Día 1)' },
-      { val: 1, label: 'Día 2 del ciclo (Diurno 06:00-18:00 — Día 2)' },
-      { val: 2, label: 'Día 3 del ciclo (Nocturno 18:00-06:00 — Noche 1)' },
-      { val: 3, label: 'Día 4 del ciclo (Nocturno 18:00-06:00 — Noche 2)' },
-      { val: 4, label: 'Día 5 del ciclo (Descanso — Día 1)' },
-      { val: 5, label: 'Día 6 del ciclo (Descanso — Día 2)' },
-    ];
-
-    const options5x2 = [
-      { val: 0, label: 'Día 1 del ciclo (Laboral — Día 1)' },
-      { val: 1, label: 'Día 2 del ciclo (Laboral — Día 2)' },
-      { val: 2, label: 'Día 3 del ciclo (Laboral — Día 3)' },
-      { val: 3, label: 'Día 4 del ciclo (Laboral — Día 4)' },
-      { val: 4, label: 'Día 5 del ciclo (Laboral — Día 5)' },
-      { val: 5, label: 'Día 6 del ciclo (Descanso — Día 1)' },
-      { val: 6, label: 'Día 7 del ciclo (Descanso — Día 2)' },
-    ];
-
-    const opts = ciclo === '2x2x2' ? options2x2x2 : options5x2;
-
-    listContainer.innerHTML = colabs
-      .map((c, idx) => {
-        const defaultIdx = ciclo === '2x2x2' ? (idx * 2) % 6 : (idx * 2) % 7;
-        const selectOpts = opts
-          .map(
-            (o) =>
-              `<option value="${o.val}" ${o.val === defaultIdx ? 'selected' : ''}>${o.label}</option>`
-          )
-          .join('');
-        return `
-          <div class="cycle-colab-row">
-            <div class="cycle-colab-info">
-              <span class="swatch color-${c.color}"></span>
-              <span>${c.nombre} [${c.cc}]</span>
-            </div>
-            <select class="cycle-start-select" data-colab-id="${c.id}">
-              ${selectOpts}
-            </select>
-          </div>`;
-      })
-      .join('');
-  }
-
-  function updateNoConvencionalFormUI() {
-    const data = ViseStorage.load();
-    const puestoId = document.getElementById('man-puesto').value;
-    const puesto = data.puestos.find((p) => p.id === puestoId);
-    const customGroup = document.getElementById('custom-hours-group');
-    const hint = document.getElementById('man-puesto-mode-hint');
-
-    if (!puesto) {
-      customGroup.classList.add('hidden');
-      hint.textContent = '';
-      return;
-    }
-
-    if (puesto.tipo === 'NO_CONVENCIONAL_CUSTOM') {
-      customGroup.classList.remove('hidden');
-      hint.textContent =
-        'Modalidad: Programación No Convencional Diferente a 12 Horas (Ingrese hora de inicio y finalización).';
-    } else {
-      customGroup.classList.add('hidden');
-      hint.textContent =
-        'Modalidad: Programación No Convencional 12 Horas (Turnos estándar 06:00-18:00, 18:00-06:00 y Descanso).';
+    const existingSession = ViseStorage.getSession();
+    if (existingSession) {
+      applySessionUI(existingSession);
     }
   }
 
-  function renderGeneradorTab() {
-    const data = ViseStorage.load();
-    const puestosVisibles = getVisiblePuestos(data, false);
-    const regulares = puestosVisibles.filter((p) => !ViseScheduler.isNoConvencional(p.tipo));
-    const noConvencionales = puestosVisibles.filter((p) => ViseScheduler.isNoConvencional(p.tipo));
+  return { init };
+})();
 
-    document.getElementById('gen-puesto').innerHTML = regulares
-      .map((p) => `<option value="${p.id}">[${p.zona}] ${p.codigo} - ${p.nombre} (${p.tipo})</option>`)
-      .join('');
-
-    const selectedReg = regulares.find((p) => p.id === document.getElementById('gen-puesto').value);
-    if (selectedReg) {
-      document.getElementById('gen-ciclo').value = selectedReg.tipo;
-    }
-    renderCycleStartSelectors();
-    updateContinuidadUI();
-
-    document.getElementById('man-puesto').innerHTML = noConvencionales
-      .map((p) => `<option value="${p.id}">[${p.zona}] ${p.codigo} - ${p.nombre} (${formatTipoPuestoBadge(p.tipo)})</option>`)
-      .join('');
-    updateNoConvencionalFormUI();
-
-    const puestosIdsVisibles = new Set(puestosVisibles.map((p) => p.id));
-    document.getElementById('man-cc').innerHTML = ViseStorage.sortColaboradoresByColor(
-      data.colaboradores.filter((c) => c.estado === 'ACTIVO' && puestosIdsVisibles.has(c.puestoId))
-    )
-      .map((c) => `<option value="${c.cc}">${c.cc} - ${c.nombre}</option>`)
-      .join('');
-  }
-
-  document.getElementById('gen-puesto').addEventListener('change', () => {
-    const data = ViseStorage.load();
-    const p = data.puestos.find((x) => x.id === document.getElementById('gen-puesto').value);
-    if (p && (p.tipo === '2x2x2' || p.tipo === '5x2')) {
-      document.getElementById('gen-ciclo').value = p.tipo;
-    }
-    renderCycleStartSelectors();
-    updateContinuidadUI();
-  });
-
-  ['gen-year', 'gen-month', 'gen-quincena', 'gen-ciclo'].forEach((id) => {
-    document.getElementById(id).addEventListener('change', () => {
-      renderCycleStartSelectors();
-      updateContinuidadUI();
-    });
-  });
-
-  document.getElementById('gen-modo-ciclo').addEventListener('change', updateContinuidadUI);
-  document.getElementById('man-puesto').addEventListener('change', updateNoConvencionalFormUI);
-
-  document.getElementById('form-generar-auto').addEventListener('submit', (e) => {
-    e.preventDefault();
-    showLoader('Generando malla automática de turnos...');
-    try {
-      const puestoId = document.getElementById('gen-puesto').value;
-      const y = Number(document.getElementById('gen-year').value);
-      const m = Number(document.getElementById('gen-month').value);
-      const q = Number(document.getElementById('gen-quincena').value);
-      const ciclo = document.getElementById('gen-ciclo').value;
-      const usarContinuidad = document.getElementById('gen-modo-ciclo').value === 'CONTINUAR';
-
-      const startOffsetsMap = {};
-      document.querySelectorAll('.cycle-start-select').forEach((sel) => {
-        startOffsetsMap[sel.dataset.colabId] = Number(sel.value);
-      });
-
-      ViseScheduler.generarProgramacionAutomatica(
-        puestoId,
-        y,
-        m,
-        q,
-        ciclo,
-        startOffsetsMap,
-        usarContinuidad
-      );
-      hideLoader();
-      alert(
-        usarContinuidad
-          ? `Programación (${ciclo}) generada continuando exactamente la secuencia de la quincena anterior.`
-          : `Programación (${ciclo}) generada con los días iniciales seleccionados por colaborador.`
-      );
-    } catch (err) {
-      hideLoader();
-      alert(err.message);
-    }
-  });
-
-  document.getElementById('form-generar-manual').addEventListener('submit', (e) => {
-    e.preventDefault();
-    try {
-      ViseScheduler.asignarTurnoNoConvencional({
-        puestoId: document.getElementById('man-puesto').value,
-        isoDate: document.getElementById('man-fecha').value,
-        filaMalla: document.getElementById('man-fila-malla').value,
-        cc: document.getElementById('man-cc').value,
-        horaInicio: document.getElementById('man-hora-inicio').value,
-        horaFin: document.getElementById('man-hora-fin').value,
-      });
-      alert('Turno asignado correctamente en Programación No Convencional.');
-    } catch (err) {
-      alert(err.message);
-    }
-  });
-
-  // ==================== PESTAÑA 4: REGISTRO DE NOVEDADES ====================
-  function renderNovedadesTab() {
-    const data = ViseStorage.load();
-    const puestosVisibles = getVisiblePuestos(data, false);
-    const puestosIdsVisibles = new Set(puestosVisibles.map((p) => p.id));
-
-    document.getElementById('datalist-colaboradores').innerHTML = data.colaboradores
-      .filter((c) => puestosIdsVisibles.has(c.puestoId))
-      .map((c) => `<option value="${c.cc}">${c.nombre}</option>`)
-      .join('');
-
-    const novedadesVisibles = data.novedades.filter((n) => puestosIdsVisibles.has(n.puestoId));
-    document.getElementById('tbody-historial-novedades').innerHTML = novedadesVisibles
-      .map((n) => {
-        const p = data.puestos.find((x) => x.id === n.puestoId);
-        const rango =
-          n.fechaInicio === n.fechaFin
-            ? ColombiaHolidays.formatDDMMYYYY(n.fechaInicio)
-            : `${ColombiaHolidays.formatDDMMYYYY(n.fechaInicio)} - ${ColombiaHolidays.formatDDMMYYYY(n.fechaFin)}`;
-        return `
-          <tr>
-            <td><strong>${rango}</strong></td>
-            <td><strong>${n.turno || 'Según malla'}</strong></td>
-            <td>${p ? `[${p.zona}] ${p.nombre}` : ''}</td>
-            <td>${n.cc}</td>
-            <td>${n.nombre}</td>
-            <td><strong>${n.tipo}</strong></td>
-            <td>${n.observacion || '<em>Sin observación</em>'}</td>
-            <td><button class="btn btn-danger btn-sm btn-del-nov" data-id="${n.id}">Borrar</button></td>
-          </tr>`;
-      })
-      .join('');
-
-    document.querySelectorAll('.btn-del-nov').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        ViseStorage.eliminarNovedad(btn.dataset.id);
-        renderNovedadesTab();
-      });
-    });
-  }
-
-  document.getElementById('nov-cc').addEventListener('input', (e) => {
-    const cc = e.target.value.trim();
-    const data = ViseStorage.load();
-    const col = data.colaboradores.find((c) => c.cc === cc);
-    const info = document.getElementById('nov-colab-info');
-    if (col) {
-      const p = data.puestos.find((x) => x.id === col.puestoId);
-      info.textContent = `Colaborador: ${col.nombre} | Zona: ${p ? p.zona : ''} | Puesto: ${p ? p.nombre : ''}`;
-    } else {
-      info.textContent = '';
-    }
-  });
-
-  document.getElementById('form-novedad').addEventListener('submit', (e) => {
-    e.preventDefault();
-    try {
-      const turnoManualEl = document.getElementById('nov-turno');
-      const res = ViseStorage.registrarNovedad({
-        cc: document.getElementById('nov-cc').value,
-        tipo: document.getElementById('nov-tipo').value,
-        turnoManual: turnoManualEl ? turnoManualEl.value : 'AUTO',
-        fechaInicio: document.getElementById('nov-fecha-inicio').value,
-        fechaFin: document.getElementById('nov-fecha-fin').value,
-        observacion: document.getElementById('nov-observacion').value,
-      });
-      e.target.reset();
-      document.getElementById('nov-colab-info').textContent = '';
-      renderNovedadesTab();
-
-      if (res.novedad.tipo === 'Retiro') {
-        alert(
-          `Novedad de RETIRO registrada para ${res.colaborador.nombre}.\n\nLos turnos laborales desde la fecha de retiro quedaron disponibles para cubrir y puede registrar el reemplazo en el mismo puesto con el color "${res.colaborador.color.toUpperCase()}".`
-        );
-      } else {
-        alert(
-          `Novedad registrada (Turno: ${res.novedad.turno}): los turnos afectados quedaron vacíos en la programación del puesto (manteniendo los descansos) y el calendario individual fue actualizado.`
-        );
-      }
-    } catch (err) {
-      alert(err.message);
-    }
-  });
-
-  // ==================== PESTAÑA 5: REPORTE INDIVIDUAL (CALENDARIO) ====================
-  function renderReporteIndividualTab() {
-    const data = ViseStorage.load();
-    const puestosVisibles = getVisiblePuestos(data, false);
-    const puestosIdsVisibles = new Set(puestosVisibles.map((p) => p.id));
-    const colabsVisibles = data.colaboradores.filter((c) => puestosIdsVisibles.has(c.puestoId));
-
-    const selColab = document.getElementById('rep-colab');
-    const prevVal = selColab.value;
-    selColab.innerHTML = colabsVisibles
-      .map((c) => `<option value="${c.cc}">${c.cc} - ${c.nombre}</option>`)
-      .join('');
-    if (prevVal && colabsVisibles.some((c) => c.cc === prevVal)) {
-      selColab.value = prevVal;
-    }
-
-    const cc = selColab.value;
-    const y = Number(document.getElementById('rep-year').value);
-    const m = Number(document.getElementById('rep-month').value);
-    const q = document.getElementById('rep-quincena').value;
-
-    const { colab, dates, eventosPorFecha } = ViseReports.getEmpleadoCalendarioData(
-      data,
-      cc,
-      y,
-      m,
-      q
-    );
-    if (!colab) return;
-
-    const puesto = data.puestos.find((p) => p.id === colab.puestoId);
-    document.getElementById('rep-periodo-label').textContent = `${dates[0].formatted} al ${dates[dates.length - 1].formatted}`;
-    document.getElementById('rep-employee-summary').innerHTML = `
-      <div><strong>Colaborador:</strong> ${colab.nombre}</div>
-      <div><strong>Cédula:</strong> ${colab.cc}</div>
-      <div><strong>Cargo:</strong> ${colab.cargo}</div>
-      <div><strong>Zona / Puesto Base:</strong> ${puesto ? `[${puesto.zona}] ${puesto.nombre}` : ''}</div>
-    `;
-
-    const grid = document.getElementById('individual-calendar-grid');
-    const headers = ['LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO', 'DOMINGO']
-      .map((d) => `<div class="cal-weekday-header">${d}</div>`)
-      .join('');
-
-    const firstParts = dates[0].iso.split('-').map(Number);
-    const firstJsDay = new Date(firstParts[0], firstParts[1] - 1, firstParts[2]).getDay();
-    const offset = firstJsDay === 0 ? 6 : firstJsDay - 1;
-
-    let boxesHtml = '';
-    for (let i = 0; i < offset; i++) {
-      boxesHtml += `<div class="cal-day-box out-of-quincena"></div>`;
-    }
-
-    dates.forEach((dObj) => {
-      const evs = eventosPorFecha[dObj.iso] || [];
-      const evHtml =
-        evs.length === 0
-          ? `<div class="cal-day-body cal-turno-descanso" style="color:#64748b;">Sin turno</div>`
-          : evs
-              .map(
-                (ev) =>
-                  `<div class="cal-day-body ${ev.cssClass}">
-                    <div>${ev.texto}</div>
-                    ${ev.puesto ? `<small>${ev.puesto}</small>` : ''}
-                  </div>`
-              )
-              .join('');
-
-      boxesHtml += `
-        <div class="cal-day-box">
-          <div class="cal-day-top ${dObj.isRed ? 'is-sunday-or-holiday' : ''}">
-            <span>${dObj.dayName}</span>
-            <span>${dObj.dayNumber}</span>
-          </div>
-          <div>${evHtml}</div>
-        </div>`;
-    });
-
-    grid.innerHTML = headers + boxesHtml;
-  }
-
-  ['rep-colab', 'rep-year', 'rep-month', 'rep-quincena'].forEach((id) => {
-    document.getElementById(id).addEventListener('change', renderReporteIndividualTab);
-  });
-
-  document.getElementById('btn-export-ind-excel').addEventListener('click', () => {
-    showLoader('Exportando calendario individual con colores a Excel...');
-    ViseReports.exportarCalendarioIndividualExcel(
-      ViseStorage.load(),
-      document.getElementById('rep-colab').value,
-      Number(document.getElementById('rep-year').value),
-      Number(document.getElementById('rep-month').value),
-      document.getElementById('rep-quincena').value
-    );
-    hideLoader();
-  });
-
-  document.getElementById('btn-export-ind-pdf')?.addEventListener('click', async () => {
-    showLoader('Generando documento PDF mensual completo...');
-    await ViseReports.exportarCalendarioIndividualPDF(
-      document.getElementById('rep-colab').value,
-      Number(document.getElementById('rep-year').value),
-      Number(document.getElementById('rep-month').value),
-      document.getElementById('rep-quincena').value
-    );
-    hideLoader();
-  });
-
-  // ==================== SINCRONIZACIÓN EN TIEMPO REAL (PC <-> CELULAR) ====================
-  ViseStorage.initRealtimeSync(() => {
-    if (!state.currentUser) return;
-    // No interrumpir si el usuario tiene abierto el modal de edición de celda
-    if (!modal.classList.contains('hidden')) return;
-
-    const activeTab = document.querySelector('.tab-content.active')?.id;
-    if (activeTab === 'tab-dashboard') renderDashboard();
-    if (activeTab === 'tab-personal') renderPersonalTab();
-    if (activeTab === 'tab-generador') renderGeneradorTab();
-    if (activeTab === 'tab-novedades') renderNovedadesTab();
-    if (activeTab === 'tab-reporte-individual') renderReporteIndividualTab();
-  });
-
-  // ==================== RESTAURAR SESIÓN SI EXISTE ====================
-  const activeSession = ViseStorage.getCurrentUser();
-  if (activeSession) {
-    applyAuthenticatedSession(activeSession);
-  }
-});
+document.addEventListener('DOMContentLoaded', ViseApp.init);
