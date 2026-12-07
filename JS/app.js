@@ -1675,3 +1675,13 @@ const ViseApp = (() => {
 })();
 
 document.addEventListener('DOMContentLoaded', ViseApp.init);
+
+// Sincronización en tiempo real entre dispositivos (Firebase)
+  if (typeof ViseStorage.initRealtimeSync === 'function') {
+    ViseStorage.initRealtimeSync(() => {
+      if (typeof ViseStorage.getSession === 'function' && !ViseStorage.getSession()) return;
+      const modalEl = document.getElementById('modal-edit-shift');
+      if (modalEl && !modalEl.classList.contains('hidden')) return;
+      if (typeof renderDashboard === 'function') renderDashboard();
+    });
+  }
