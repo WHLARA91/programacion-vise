@@ -985,3 +985,88 @@ input, select {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==================== PIE DE PÁGINA CORPORATIVO Y AUTORÍA ==================== */
+#app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+#app-shell > .container {
+  flex: 1;
+  width: 100%;
+}
+
+.app-footer {
+  background: linear-gradient(90deg, #0b1f3a 0%, #0f294a 100%);
+  color: #cbd5e1;
+  border-top: 3px solid #eab308;
+  padding: 13px 24px;
+  font-size: 12px;
+  margin-top: 28px;
+}
+
+.footer-content {
+  max-width: 1580px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.footer-left,
+.footer-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.footer-brand {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.footer-right strong {
+  color: #fde047;
+  font-weight: 600;
+}
+
+.footer-badge {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(234, 179, 8, 0.45);
+  color: #f8fafc;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+}
+
+.auth-footer {
+  background: #0f294a;
+  color: #cbd5e1;
+  padding: 10px 16px;
+  text-align: center;
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border-top: 1px solid #1e3a8a;
+}
+
+.auth-footer strong {
+  color: #fde047;
+}
+
+@media (max-width: 768px) {
+  .footer-content {
+    flex-direction: column;
+    text-align: center;
+    justify-content: center;
+  }
+  .footer-sep {
+    display: none;
+  }
+}
