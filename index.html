@@ -113,53 +113,53 @@
         <i class="fa-brands fa-whatsapp"></i> Reportes
       </button>
     </nav>
-
-    <!-- BARRA DE FILTRO DE PERIODO -->
-    <section id="period-bar" class="period-bar">
-      <div class="period-controls">
-        <div class="filter-item">
-          <label for="filter-year">Año:</label>
-          <select id="filter-year"></select>
-        </div>
-        <div class="filter-item">
-          <label for="filter-month">Mes:</label>
-          <select id="filter-month">
-            <option value="0">Enero</option>
-            <option value="1">Febrero</option>
-            <option value="2">Marzo</option>
-            <option value="3">Abril</option>
-            <option value="4">Mayo</option>
-            <option value="5">Junio</option>
-            <option value="6">Julio</option>
-            <option value="7">Agosto</option>
-            <option value="8">Septiembre</option>
-            <option value="9">Octubre</option>
-            <option value="10">Noviembre</option>
-            <option value="11">Diciembre</option>
-          </select>
-        </div>
-        <div class="filter-item">
-          <label for="filter-quincena">Quincena:</label>
-          <select id="filter-quincena">
-            <option value="1">1ra Quincena (01 al 15)</option>
-            <option value="2">2da Quincena (16 al fin de mes)</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="period-actions">
-        <button type="button" id="btn-clear-highlight" class="btn btn-secondary btn-sm hidden">
-          <i class="fa-solid fa-eraser"></i> Quitar resaltado
-        </button>
-        <button type="button" id="btn-export-excel-general" class="btn btn-success btn-sm">
-          <i class="fa-solid fa-file-excel"></i> Exportar Zona a Excel
-        </button>
-      </div>
-    </section>
-
     <main class="main-content">
       <!-- ==================== TAB 1: TABLERO PRINCIPAL ==================== -->
       <section id="tab-dashboard" class="tab-panel active">
+    
+    <div class="filters-bar">
+    <div class="filters-left">
+      <div class="filter-item">
+        <label for="filter-year">Año:</label>
+        <select id="filter-year"></select>
+      </div>
+      <div class="filter-item">
+        <label for="filter-month">Mes:</label>
+        <select id="filter-month">
+          <option value="0">Enero</option>
+          <option value="1">Febrero</option>
+          <option value="2">Marzo</option>
+          <option value="3">Abril</option>
+          <option value="4">Mayo</option>
+          <option value="5">Junio</option>
+          <option value="6">Julio</option>
+          <option value="7">Agosto</option>
+          <option value="8">Septiembre</option>
+          <option value="9">Octubre</option>
+          <option value="10">Noviembre</option>
+          <option value="11">Diciembre</option>
+        </select>
+      </div>
+      <div class="filter-item">
+        <label for="filter-quincena">Quincena:</label>
+        <select id="filter-quincena">
+          <option value="1">1ra Quincena (01 al 15)</option>
+          <option value="2">2da Quincena (16 al fin de mes)</option>
+        </select>
+      </div>
+      <button type="button" id="btn-current-quincena" class="btn btn-secondary">
+        <i class="fa-solid fa-calendar-day"></i> Quincena Actual
+      </button>
+      <button type="button" id="btn-clear-highlight" class="btn btn-warning hidden">
+        <i class="fa-solid fa-eraser"></i> Quitar resaltado
+      </button>
+    </div>
+    <div class="filters-right">
+      <button type="button" id="btn-export-excel-general" class="btn btn-success">
+        <i class="fa-solid fa-file-excel"></i> Exportar Zona a Excel
+      </button>
+    </div>
+  </div>
         <div id="empty-shifts-alert" class="alert-banner hidden"></div>
 
         <div class="card section-block">
