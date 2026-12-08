@@ -1190,7 +1190,7 @@ const ViseApp = (() => {
     const esNocturno = franja === '18:00 - 06:00';
     const saludo = esNocturno
       ? '*Buenas tardes, reporto personal asignado en Centros de Control Sunshine Bouquet servicio nocturno.*'
-      : '*Buenos días, reporto personal asignado en Centros de Control Sunshine Bouquet servicio diurno.'*;
+      : '*Buenos días, reporto personal asignado en Centros de Control Sunshine Bouquet servicio diurno.*';
 
     const puestosCC = data.puestos.filter(
       (p) => p.zona === ZONA_NEMOCON && isCentroControlPuesto(data, p)
