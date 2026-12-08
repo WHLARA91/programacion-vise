@@ -1324,30 +1324,6 @@ const ViseApp = (() => {
       location.reload();
     });
 
-    document.getElementById('btn-export-json').addEventListener('click', () => {
-      ViseStorage.exportBackupJSON();
-    });
-
-    document.getElementById('btn-import-json').addEventListener('click', () => {
-      document.getElementById('input-import-json').click();
-    });
-
-    document.getElementById('input-import-json').addEventListener('change', async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      try {
-        showLoader('Restaurando respaldo JSON...');
-        await ViseStorage.importBackupJSON(file);
-        refreshAllViews();
-        alert('Respaldo restaurado correctamente.');
-      } catch (err) {
-        alert(err.message);
-      } finally {
-        hideLoader();
-        e.target.value = '';
-      }
-    });
-
     document.querySelectorAll('.zone-tab').forEach((tab) => {
       tab.addEventListener('click', () => {
         document.querySelectorAll('.zone-tab').forEach((t) => t.classList.remove('active'));
