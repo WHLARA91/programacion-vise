@@ -396,7 +396,7 @@ const ViseApp = (() => {
               <div class="puesto-subtables">
                 <div class="subtable-box">
                   <div class="subtable-title-left">
-                    <i class="fa-solid fa-circle-exclamation"></i> OBSERVACIÓN DE NOVEDADES (FALTANTES PRESENTADAS)
+                    <i class="fa-solid fa-circle-exclamation"></i>NOVEDADES
                   </div>
                   <table class="mini-table">
                     <thead>
@@ -464,8 +464,6 @@ const ViseApp = (() => {
                 <td>${np.fecha}</td>
                 <td>${np.puesto}</td>
                 <td>${np.franja}</td>
-                <td class="color-no-prestado"><strong>${np.cc}</strong></td>
-                <td>${np.nombre}</td>
                 <td>${np.nota}</td>
               </tr>`
             )
@@ -512,8 +510,8 @@ const ViseApp = (() => {
       `;
     } else {
       estadoSel.innerHTML = `
-        <option value="TITULAR">Colaborador Titular del Puesto</option>
-        <option value="DISPONIBLE">Disponible (Relevo de zona)</option>
+        <option value="TITULAR">Titular del Puesto</option>
+        <option value="DISPONIBLE">Disponible</option>
         <option value="ADICIONAL">Turno Adicional</option>
         <option value="NO_PRESTADO">Servicio No Prestado</option>
         <option value="VACIO">Dejar Vacío / En Blanco</option>
@@ -1129,8 +1127,8 @@ const ViseApp = (() => {
 
     const esNocturno = franja === '18:00 - 06:00';
     const saludo = esNocturno
-      ? 'Buenas tardes, a la hora se reporta dispositivo de vigilancia y seguridad Sunshine, personal asignado en servicio nocturno.'
-      : 'Buenos días, a la hora se reporta dispositivo de vigilancia y seguridad Sunshine, personal asignado en servicio diurno.';
+      ? '*Buenas tardes, a la hora se reporta dispositivo de vigilancia y seguridad Sunshine, personal asignado en servicio nocturno.*'
+      : '*Buenos días, a la hora se reporta dispositivo de vigilancia y seguridad Sunshine, personal asignado en servicio diurno.*';
 
     const puestosNemocon = data.puestos.filter((p) => p.zona === ZONA_NEMOCON);
     const puestosFincas = puestosNemocon.filter(
@@ -1141,10 +1139,10 @@ const ViseApp = (() => {
     const fincasLines =
       puestosFincas.length === 0
         ? [
-            'Portería #️⃣1: Sin asignar.',
-            'Portería  #️⃣3: Sin asignar.',
-            'Santa Catalina: Sin asignar.',
-            'Astral: Sin asignar.',
+            '*Portería #️⃣1:* Sin asignar.',
+            '*Portería  #️⃣3:* Sin asignar.',
+            '*Santa Catalina:* Sin asignar.',
+            '*Astral:* Sin asignar.',
           ]
         : puestosFincas.map((p) => {
             const label = formatFincaPuestoLabel(p.nombre);
@@ -1168,13 +1166,13 @@ const ViseApp = (() => {
       '',
       saludo,
       '',
-      '✳️*Santa María:* ',
+      '*✳️Santa María:* ',
       '',
       ...fincasLines.flatMap((line) => [line, '']),
-      '✳️ Centros de control',
+      '*✳️Centros de control*',
       '',
       ...ccLines.flatMap((line) => [line, '']),
-      `Supervisor: ${supervisorName}.`,
+      `*Supervisor:* ${supervisorName}.`,
     ].join('\n');
 
     return { text, statusBadge };
@@ -1191,8 +1189,8 @@ const ViseApp = (() => {
 
     const esNocturno = franja === '18:00 - 06:00';
     const saludo = esNocturno
-      ? 'Buenas tardes, reporto personal asignado en Centros de Control Sunshine Bouquet servicio nocturno.'
-      : 'Buenos días, reporto personal asignado en Centros de Control Sunshine Bouquet servicio diurno.';
+      ? '*Buenas tardes, reporto personal asignado en Centros de Control Sunshine Bouquet servicio nocturno.*'
+      : '*Buenos días, reporto personal asignado en Centros de Control Sunshine Bouquet servicio diurno.'*;
 
     const puestosCC = data.puestos.filter(
       (p) => p.zona === ZONA_NEMOCON && isCentroControlPuesto(data, p)
@@ -1244,16 +1242,16 @@ const ViseApp = (() => {
       '',
       horaRelevo,
       ' ',
-      'Ubicación: Finca Santa María',
+      '*Ubicación:* Finca Santa María',
       '',
-      'Actividades realizadas:',
-      'Se realiza el respectivo cambio de turno de supervisores zona Nemocón -  Suesca.',
+      '*Actividades realizadas:*',
+      '*Se realiza el respectivo cambio de turno de supervisores zona Nemocón -  Suesca y CC.*',
       '',
-      `➡️ SALIENTE: ${saliente}`,
+      `*➡️SALIENTE:* ${saliente}`,
       '',
-      `⬅️ ENTRANTE: ${entrante}`,
+      `*⬅️ENTRANTE:* ${entrante}`,
       '',
-      '✍🏼 Enterado de consignas y novedades del servicio.',
+      '*Enterado de consignas y novedades del servicio.*',
     ].join('\n');
 
     return { text, statusBadge };
