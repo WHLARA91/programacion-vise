@@ -1359,6 +1359,17 @@ const ViseApp = (() => {
       currentQuincena = Number(e.target.value);
       refreshAllViews();
     });
+    
+    document.getElementById('btn-current-quincena')?.addEventListener('click', () => {
+    const cur = new Date();
+    currentYear = cur.getFullYear();
+    currentMonth = cur.getMonth();
+    currentQuincena = cur.getDate() <= 15 ? 1 : 2;
+    document.getElementById('filter-year').value = currentYear;
+    document.getElementById('filter-month').value = currentMonth;
+    document.getElementById('filter-quincena').value = currentQuincena;
+    refreshAllViews();
+    });
 
     document.getElementById('btn-clear-highlight').addEventListener('click', () => {
       highlightedCC = null;
