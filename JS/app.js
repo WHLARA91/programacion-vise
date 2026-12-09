@@ -61,17 +61,28 @@ const ViseApp = (() => {
   }
 
   function initPeriodSelectors() {
-    const yearSel = document.getElementById('filter-year');
-    yearSel.innerHTML = '';
-    for (let y = currentYear - 1; y <= currentYear + 2; y++) {
-      const opt = document.createElement('option');
-      opt.value = y;
-      opt.textContent = y;
-      if (y === currentYear) opt.selected = true;
-      yearSel.appendChild(opt);
-    }
+    ['filter-year', 'gen-year'].forEach((id) => {
+      const yearSel = document.getElementById(id);
+      if (!yearSel) return;
+      yearSel.innerHTML = '';
+      for (let y = currentYear - 1; y <= currentYear + 2; y++) {
+        const opt = document.createElement('option');
+        opt.value = y;
+        opt.textContent = y;
+        if (y === currentYear) opt.selected = true;
+        yearSel.appendChild(opt);
+      }
+    });
+
     document.getElementById('filter-month').value = String(currentMonth);
     document.getElementById('filter-quincena').value = String(currentQuincena);
+
+    if (document.getElementById('gen-month')) {
+      document.getElementById('gen-month').value = String(currentMonth);
+    }
+    if (document.getElementById('gen-quincena')) {
+      document.getElementById('gen-quincena').value = String(currentQuincena);
+    }
 
     const repFecha = document.getElementById('rep-fecha-ref');
     if (repFecha && !repFecha.value) {
@@ -1652,6 +1663,11 @@ const ViseApp = (() => {
     document.getElementById('btn-generar-malla').addEventListener('click', () => {
       const puestoId = document.getElementById('gen-puesto').value;
       if (!puestoId) return;
+
+      const genYear = Number(document.getElementById('gen-year')?.value || currentYear);
+      const genMonth = Number(document.getElementById('gen-month')?.value ?? currentMonth);
+      const genQuincena = Number(document.getElementById('gen-quincena')?.value || currentQuincena);
+
       const modo = document.getElementById('gen-modo-ciclo').value;
       const customStarts = {};
       document.querySelectorAll('.gen-colab-start').forEach((sel) => {
@@ -1661,9 +1677,9 @@ const ViseApp = (() => {
       if (ViseScheduler.generarProgramacionPuesto) {
         ViseScheduler.generarProgramacionPuesto({
           puestoId,
-          year: currentYear,
-          month: currentMonth,
-          quincena: currentQuincena,
+          year: genYear,
+          month: genMonth,
+          quincena: genQuincena,
           modo,
           customStarts,
         });
@@ -1682,18 +1698,25 @@ const ViseApp = (() => {
         }
         ViseScheduler.generarProgramacionAutomatica(
           puestoId,
-          currentYear,
-          currentMonth,
-          currentQuincena,
+          genYear,
+          genMonth,
+          genQuincena,
           puesto ? puesto.tipo : '2x2x2',
           startOffsetsMap
         );
       }
 
+      // Sincronizar el tablero principal con la quincena recién generada
+      currentYear = genYear;
+      currentMonth = genMonth;
+      currentQuincena = genQuincena;
+      document.getElementById('filter-year').value = String(currentYear);
+      document.getElementById('filter-month').value = String(currentMonth);
+      document.getElementById('filter-quincena').value = String(currentQuincena);
+
       refreshAllViews();
       alert('Programación generada exitosamente.');
     });
-
     document.getElementById('edit-shift-estado').addEventListener('change', () => {
       syncShiftModalFields();
     });
