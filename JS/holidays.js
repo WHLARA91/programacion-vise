@@ -43,6 +43,13 @@ const ColombiaHolidays = (() => {
     return `${y}-${m}-${d}`;
   }
 
+  function addDaysIso(isoStr, days) {
+    const [y, m, d] = isoStr.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    dt.setDate(dt.getDate() + Number(days));
+    return toISODate(dt);
+  }
+
   function getHolidaysForYear(year) {
     const holidays = new Set();
     const easter = getEasterDate(year);
@@ -142,6 +149,7 @@ const ColombiaHolidays = (() => {
   return {
     toISODate,
     addDays,
+    addDaysIso,
     isSundayOrHoliday,
     getDayName,
     formatDDMMYYYY,
