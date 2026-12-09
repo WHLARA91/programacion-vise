@@ -1127,15 +1127,25 @@ const ViseApp = (() => {
       .toLowerCase();
   }
 
+  function formatNombrePropio(nombre) {
+    if (!nombre) return '';
+    return nombre
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .map((palabra) => palabra.charAt(0).toUpperCase() + palabra.slice(1))
+      .join(' ');
+  }
+
   function getNombreColaboradorEnCelda(data, cell) {
     if (!cell || cell.estado === 'VACIO' || cell.estado === 'NO_PRESTADO') {
       return 'Sin asignar';
     }
     if (cell.estado === 'DISPONIBLE') {
-      return (cell.dispNombre || 'Disponible asignado').trim();
+      return formatNombrePropio(cell.dispNombre || 'Disponible asignado');
     }
     const colab = data.colaboradores.find((c) => c.cc === cell.cc);
-    return colab ? colab.nombre.trim() : 'Sin asignar';
+    return colab ? formatNombrePropio(colab.nombre) : 'Sin asignar';
   }
 
   function buscarAsignadoPorNombrePuesto(data, nombresPosibles, isoDate, franja) {
