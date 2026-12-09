@@ -1111,13 +1111,23 @@ const ViseApp = (() => {
   }
 
   function buildReportePersonalEnServicio(data, refDateIso, jornadaMode) {
-    const win = getReporteWindow2H(refDateIso);
-    const targetIso = jornadaMode === 'AUTO' ? win.targetIso : refDateIso;
-    const franja = jornadaMode === 'AUTO' ? win.franja : jornadaMode;
-    const statusBadge =
-      jornadaMode === 'AUTO'
-        ? win.statusBadge
-        : `Modo manual seleccionado · ${franja === '06:00 - 18:00' ? 'Diurno' : 'Nocturno'} (${franja})`;
+    const now = new Date();
+    const hour = now.getHours();
+
+    let targetIso = refDateIso;
+    let franja = jornadaMode;
+
+    if (jornadaMode === 'AUTO') {
+      if (hour >= 6 && hour < 18) {
+        franja = '06:00 - 18:00';
+      } else {
+        franja = '18:00 - 06:00';
+        const todayIso = now.toISOString().slice(0, 10);
+        if (hour < 6 && refDateIso === todayIso) {
+          targetIso = ColombiaHolidays.addDaysIso(refDateIso, -1);
+        }
+      }
+    }
 
     const esNocturno = franja === '18:00 - 06:00';
     const saludo = esNocturno
@@ -1135,13 +1145,13 @@ const ViseApp = (() => {
         ? [
             '*Portería #️⃣1:* Sin asignar.',
             '*Portería  #️⃣3:* Sin asignar.',
-            '*Santa Catalina:* Sin asignar.',
             '*Astral:* Sin asignar.',
+            '*Santa Catalina:* Sin asignar.',
           ]
         : puestosFincas.map((p) => {
             const label = formatFincaPuestoLabel(p.nombre);
             const person = getAssignedPersonInSlot(data, p.id, targetIso, franja);
-            return `${label}: ${person}.`;
+            return `*${label}:* ${person}.`;
           });
 
     const ccLines =
@@ -1150,17 +1160,17 @@ const ViseApp = (() => {
         : puestosCC.map((p) => {
             const label = formatCentroControlLabel(p.nombre);
             const person = getAssignedPersonInSlot(data, p.id, targetIso, franja);
-            return `${label}: ${person}.`;
+            return `*${label}:* ${person}.`;
           });
 
     const supervisorName = findSupervisorForShift(data, ZONA_NEMOCON, targetIso, franja);
 
-    const text = [
-      `${ColombiaHolidays.formatDDMMYYYY(targetIso)} `,
+    return [
+      `*${ColombiaHolidays.formatDDMMYYYY(targetIso)}*`,
       '',
       saludo,
       '',
-      '*✳️Santa María:* ',
+      '*✳️Santa María:*',
       '',
       ...fincasLines.flatMap((line) => [line, '']),
       '*✳️Centros de control*',
@@ -1168,23 +1178,42 @@ const ViseApp = (() => {
       ...ccLines.flatMap((line) => [line, '']),
       `*Supervisor:* ${supervisorName}.`,
     ].join('\n');
-
-    return { text, statusBadge };
   }
 
-  function buildReporteOMTSiguienteTurno(data, refDateIso, jornadaMode) {
-    const win = getReporteWindow2H(refDateIso);
-    const targetIso = jornadaMode === 'AUTO' ? win.targetIso : refDateIso;
-    const franja = jornadaMode === 'AUTO' ? win.franja : jornadaMode;
-    const statusBadge =
-      jornadaMode === 'AUTO'
-        ? win.statusBadge
-        : `Modo manual seleccionado · ${franja === '06:00 - 18:00' ? 'Diurno' : 'Nocturno'} (${franja})`;
+  function buildReporteOMTSiguienteTurno(data, refDateIso) {
+    const now = new Date();
+    const mins = now.getHours() * 60 + now.getMinutes();
 
-    const esNocturno = franja === '18:00 - 06:00';
-    const saludo = esNocturno
-      ? '*Buenas tardes, reporto personal asignado en Centros de Control Sunshine Bouquet servicio nocturno.*'
-      : '*Buenos días, reporto personal asignado en Centros de Control Sunshine Bouquet servicio diurno.*';
+    let targetIso = refDateIso;
+    let franja = '06:00 - 18:00';
+    let jornadaTexto = 'diurno';
+    let saludo =
+      '*Buenos días, reporto personal asignado en Centros de Control Sunshine Bouquet servicio diurno.*';
+    let statusBadge = 'Ventana activa desde 04:00 · Siguiente/En curso: Diurno (06:00 - 18:00)';
+
+    if (mins >= 240 && mins < 960) {
+      franja = '06:00 - 18:00';
+      jornadaTexto = 'diurno';
+      saludo =
+        '*Buenos días, reporto personal asignado en Centros de Control Sunshine Bouquet servicio diurno.*';
+      statusBadge = 'Actualizado 2h antes (04:00) · Servicio Diurno (06:00 - 18:00)';
+    } else if (mins >= 960) {
+      franja = '18:00 - 06:00';
+      jornadaTexto = 'nocturno';
+      saludo =
+        '*Buenas tardes, reporto personal asignado en Centros de Control Sunshine Bouquet servicio nocturno.*';
+      statusBadge = 'Actualizado 2h antes (16:00) · Servicio Nocturno (18:00 - 06:00)';
+    } else {
+      const todayIso = now.toISOString().slice(0, 10);
+      if (refDateIso === todayIso) {
+        targetIso = ColombiaHolidays.addDaysIso(refDateIso, -1);
+      }
+      franja = '18:00 - 06:00';
+      jornadaTexto = 'nocturno';
+      saludo =
+        '*Buenas tardes, reporto personal asignado en Centros de Control Sunshine Bouquet servicio nocturno.*';
+      statusBadge = `Turno nocturno vigente (${jornadaTexto}) · Cambia a diurno a las 04:00`;
+    }
 
     const puestosCC = data.puestos.filter(
       (p) => p.zona === ZONA_NEMOCON && isCentroControlPuesto(data, p)
@@ -1196,11 +1225,11 @@ const ViseApp = (() => {
         : puestosCC.map((p) => {
             const label = formatCentroControlLabel(p.nombre);
             const person = getAssignedPersonInSlot(data, p.id, targetIso, franja);
-            return `${label}: ${person}.`;
+            return `*${label}:* ${person}.`;
           });
 
     const text = [
-      ColombiaHolidays.formatDDMMYYYY(targetIso),
+      `*${ColombiaHolidays.formatDDMMYYYY(targetIso)}*`,
       '',
       saludo,
       '',
@@ -1211,31 +1240,27 @@ const ViseApp = (() => {
   }
 
   function buildReporteCambioSupervisores(data, refDateIso, relevoMode) {
-    const win = getReporteWindow2H(refDateIso);
-    const targetIso = relevoMode === 'AUTO' ? win.targetIso : refDateIso;
-    const horaRelevo = relevoMode === 'AUTO' ? win.horaRelevo : relevoMode;
-    const statusBadge =
-      relevoMode === 'AUTO'
-        ? win.relevoBadge
-        : `Modo manual seleccionado · Relevo Supervisores ${horaRelevo}`;
+    const now = new Date();
+    const horaRelevo =
+      relevoMode === 'AUTO' ? (now.getHours() < 12 ? '05:30' : '17:30') : relevoMode;
 
     let saliente = 'Sin asignar';
     let entrante = 'Sin asignar';
 
     if (horaRelevo === '05:30') {
-      const prevIso = ColombiaHolidays.addDaysIso(targetIso, -1);
+      const prevIso = ColombiaHolidays.addDaysIso(refDateIso, -1);
       saliente = findSupervisorForShift(data, ZONA_NEMOCON, prevIso, '18:00 - 06:00');
-      entrante = findSupervisorForShift(data, ZONA_NEMOCON, targetIso, '06:00 - 18:00');
+      entrante = findSupervisorForShift(data, ZONA_NEMOCON, refDateIso, '06:00 - 18:00');
     } else {
-      saliente = findSupervisorForShift(data, ZONA_NEMOCON, targetIso, '06:00 - 18:00');
-      entrante = findSupervisorForShift(data, ZONA_NEMOCON, targetIso, '18:00 - 06:00');
+      saliente = findSupervisorForShift(data, ZONA_NEMOCON, refDateIso, '06:00 - 18:00');
+      entrante = findSupervisorForShift(data, ZONA_NEMOCON, refDateIso, '18:00 - 06:00');
     }
 
-    const text = [
-      `${ColombiaHolidays.formatDDMMYYYY(targetIso)} `,
+    return [
+      `*${ColombiaHolidays.formatDDMMYYYY(refDateIso)}*`,
       '',
-      horaRelevo,
-      ' ',
+      `*${horaRelevo}*`,
+      '',
       '*Ubicación:* Finca Santa María',
       '',
       '*Actividades realizadas:*',
@@ -1247,8 +1272,6 @@ const ViseApp = (() => {
       '',
       '*Enterado de consignas y novedades del servicio.*',
     ].join('\n');
-
-    return { text, statusBadge };
   }
 
   function renderReportesTab() {
