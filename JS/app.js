@@ -1110,21 +1110,75 @@ const ViseApp = (() => {
     return 'Sin asignar';
   }
 
+  // ==================== REPORTES OPERATIVOS WHATSAPP (3 TARJETAS) ====================
+  function getTodayLocalIso() {
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
+  function normTexto(str) {
+    return (str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .toLowerCase();
+  }
+
+  function getNombreColaboradorEnCelda(data, cell) {
+    if (!cell || cell.estado === 'VACIO' || cell.estado === 'NO_PRESTADO') {
+      return 'Sin asignar';
+    }
+    if (cell.estado === 'DISPONIBLE') {
+      return (cell.dispNombre || 'Disponible asignado').trim();
+    }
+    const colab = data.colaboradores.find((c) => c.cc === cell.cc);
+    return colab ? colab.nombre.trim() : 'Sin asignar';
+  }
+
+  function buscarAsignadoPorNombrePuesto(data, nombresPosibles, isoDate, franja) {
+    const candidatos = nombresPosibles.map(normTexto);
+    const puestosNemocon = data.puestos.filter((p) => p.zona === ZONA_NEMOCON);
+
+    const puesto =
+      puestosNemocon.find((p) => candidatos.includes(normTexto(p.nombre))) ||
+      puestosNemocon.find((p) =>
+        candidatos.some((cand) => normTexto(p.nombre).includes(cand))
+      );
+
+    if (!puesto) return 'Sin asignar';
+    const cell = data.turnos?.[puesto.id]?.[isoDate]?.[franja];
+    return getNombreColaboradorEnCelda(data, cell);
+  }
+
+  function buscarSupervisorNemocon(data, isoDate, franja) {
+    const puestosNemocon = data.puestos.filter((p) => p.zona === ZONA_NEMOCON);
+    const puestoSup = puestosNemocon.find((p) =>
+      normTexto(p.nombre).includes('supervisor')
+    );
+    if (!puestoSup) return 'Sin asignar';
+    const cell = data.turnos?.[puestoSup.id]?.[isoDate]?.[franja];
+    return getNombreColaboradorEnCelda(data, cell);
+  }
+
   function buildReportePersonalEnServicio(data, refDateIso, jornadaMode) {
     const now = new Date();
-    const hour = now.getHours();
+    const mins = now.getHours() * 60 + now.getMinutes();
+    const todayIso = getTodayLocalIso();
 
-    let targetIso = refDateIso;
+    let targetIso = refDateIso || todayIso;
     let franja = jornadaMode;
 
+    // Regla automática: actualiza 2 horas antes (04:00 -> Diurno, 16:00 -> Nocturno)
     if (jornadaMode === 'AUTO') {
-      if (hour >= 6 && hour < 18) {
+      if (mins >= 240 && mins < 960) {
         franja = '06:00 - 18:00';
       } else {
         franja = '18:00 - 06:00';
-        const todayIso = now.toISOString().slice(0, 10);
-        if (hour < 6 && refDateIso === todayIso) {
-          targetIso = ColombiaHolidays.addDaysIso(refDateIso, -1);
+        if (mins < 240 && targetIso === todayIso) {
+          targetIso = ColombiaHolidays.addDaysIso(targetIso, -1);
         }
       }
     }
@@ -1134,36 +1188,20 @@ const ViseApp = (() => {
       ? '*Buenas tardes, a la hora se reporta dispositivo de vigilancia y seguridad Sunshine Bouquet, personal asignado en servicio nocturno.*'
       : '*Buenos días, a la hora se reporta dispositivo de vigilancia y seguridad Sunshine Bouquet, personal asignado en servicio diurno.*';
 
-    const puestosNemocon = data.puestos.filter((p) => p.zona === ZONA_NEMOCON);
-    const puestosFincas = puestosNemocon.filter(
-      (p) => !isCentroControlPuesto(data, p) && !isSupervisorPuesto(data, p)
-    );
-    const puestosCC = puestosNemocon.filter((p) => isCentroControlPuesto(data, p));
+    const p1 = buscarAsignadoPorNombrePuesto(data, ['Portería #1', 'Porteria 1', 'Portería 1'], targetIso, franja);
+    const p3 = buscarAsignadoPorNombrePuesto(data, ['Portería #3', 'Porteria 3', 'Portería 3'], targetIso, franja);
+    const astral = buscarAsignadoPorNombrePuesto(data, ['Astral'], targetIso, franja);
+    const staCatalina = buscarAsignadoPorNombrePuesto(data, ['Santa Catalina'], targetIso, franja);
 
-    const fincasLines =
-      puestosFincas.length === 0
-        ? [
-            '*Portería #️⃣1:* Sin asignar.',
-            '*Portería  #️⃣3:* Sin asignar.',
-            '*Astral:* Sin asignar.',
-            '*Santa Catalina:* Sin asignar.',
-          ]
-        : puestosFincas.map((p) => {
-            const label = formatFincaPuestoLabel(p.nombre);
-            const person = getAssignedPersonInSlot(data, p.id, targetIso, franja);
-            return `*${label}:* ${person}.`;
-          });
+    const ccSantaMaria = buscarAsignadoPorNombrePuesto(data, ['CC Santa María', 'Santa María', 'Santa Maria'], targetIso, franja);
+    const ccBetania = buscarAsignadoPorNombrePuesto(data, ['CC Betania', 'Betania'], targetIso, franja);
+    const ccCerezo = buscarAsignadoPorNombrePuesto(data, ['CC El Cerezo', 'El Cerezo'], targetIso, franja);
+    const ccKimbaya = buscarAsignadoPorNombrePuesto(data, ['CC Kimbaya', 'Kimbaya'], targetIso, franja);
+    const ccSanMarino = buscarAsignadoPorNombrePuesto(data, ['CC San Marino', 'San Marino'], targetIso, franja);
+    const ccPradera = buscarAsignadoPorNombrePuesto(data, ['CC La Pradera', 'La Pradera'], targetIso, franja);
+    const ccBouquetera = buscarAsignadoPorNombrePuesto(data, ['CC Bouquetera', 'Bouquetera'], targetIso, franja);
 
-    const ccLines =
-      puestosCC.length === 0
-        ? ['Sin centros de control registrados.']
-        : puestosCC.map((p) => {
-            const label = formatCentroControlLabel(p.nombre);
-            const person = getAssignedPersonInSlot(data, p.id, targetIso, franja);
-            return `*${label}:* ${person}.`;
-          });
-
-    const supervisorName = findSupervisorForShift(data, ZONA_NEMOCON, targetIso, franja);
+    const supervisor = buscarSupervisorNemocon(data, targetIso, franja);
 
     return [
       `*${ColombiaHolidays.formatDDMMYYYY(targetIso)}*`,
@@ -1172,68 +1210,95 @@ const ViseApp = (() => {
       '',
       '*✳️Santa María:*',
       '',
-      ...fincasLines.flatMap((line) => [line, '']),
+      `*Portería #️⃣1:* ${p1}.`,
+      '',
+      `*Portería  #️⃣3:* ${p3}.`,
+      '',
+      `*Astral:* ${astral}.`,
+      '',
+      `*Santa Catalina:* ${staCatalina}.`,
+      '',
       '*✳️Centros de control*',
       '',
-      ...ccLines.flatMap((line) => [line, '']),
-      `*Supervisor:* ${supervisorName}.`,
+      `*Santa María:* ${ccSantaMaria}.`,
+      '',
+      `*Betania:* ${ccBetania}.`,
+      '',
+      `*El Cerezo:* ${ccCerezo}.`,
+      '',
+      `*Kimbaya:* ${ccKimbaya}.`,
+      '',
+      `*San Marino:* ${ccSanMarino}.`,
+      '',
+      `*La Pradera:* ${ccPradera}.`,
+      '',
+      `*Bouquetera:* ${ccBouquetera}.`,
+      '',
+      `*Supervisor:* ${supervisor}.`,
     ].join('\n');
   }
 
-  function buildReporteOMTSiguienteTurno(data, refDateIso) {
+  function buildReporteOMTSiguienteTurno(data, refDateIso, jornadaMode = 'AUTO') {
     const now = new Date();
     const mins = now.getHours() * 60 + now.getMinutes();
+    const todayIso = getTodayLocalIso();
 
-    let targetIso = refDateIso;
-    let franja = '06:00 - 18:00';
-    let jornadaTexto = 'diurno';
-    let saludo =
-      '*Buenos días, reporto personal asignado en Centros de Control Sunshine Bouquet servicio diurno.*';
-    let statusBadge = 'Ventana activa desde 04:00 · Siguiente/En curso: Diurno (06:00 - 18:00)';
+    let targetIso = refDateIso || todayIso;
+    let franja = jornadaMode;
+    let statusBadge = 'Modo manual seleccionado';
 
-    if (mins >= 240 && mins < 960) {
-      franja = '06:00 - 18:00';
-      jornadaTexto = 'diurno';
-      saludo =
-        '*Buenos días, reporto personal asignado en Centros de Control Sunshine Bouquet servicio diurno.*';
-      statusBadge = 'Actualizado 2h antes (04:00) · Servicio Diurno (06:00 - 18:00)';
-    } else if (mins >= 960) {
-      franja = '18:00 - 06:00';
-      jornadaTexto = 'nocturno';
-      saludo =
-        '*Buenas tardes, reporto personal asignado en Centros de Control Sunshine Bouquet servicio nocturno.*';
-      statusBadge = 'Actualizado 2h antes (16:00) · Servicio Nocturno (18:00 - 06:00)';
-    } else {
-      const todayIso = now.toISOString().slice(0, 10);
-      if (refDateIso === todayIso) {
-        targetIso = ColombiaHolidays.addDaysIso(refDateIso, -1);
+    if (jornadaMode === 'AUTO') {
+      if (mins >= 240 && mins < 960) {
+        franja = '06:00 - 18:00';
+        statusBadge = 'Actualizado 2h antes (04:00) · Servicio Diurno (06:00 - 18:00)';
+      } else if (mins >= 960) {
+        franja = '18:00 - 06:00';
+        statusBadge = 'Actualizado 2h antes (16:00) · Servicio Nocturno (18:00 - 06:00)';
+      } else {
+        if (targetIso === todayIso) {
+          targetIso = ColombiaHolidays.addDaysIso(targetIso, -1);
+        }
+        franja = '18:00 - 06:00';
+        statusBadge = 'Turno nocturno vigente · Cambia a diurno a las 04:00';
       }
-      franja = '18:00 - 06:00';
-      jornadaTexto = 'nocturno';
-      saludo =
-        '*Buenas tardes, reporto personal asignado en Centros de Control Sunshine Bouquet servicio nocturno.*';
-      statusBadge = `Turno nocturno vigente (${jornadaTexto}) · Cambia a diurno a las 04:00`;
+    } else {
+      statusBadge =
+        franja === '06:00 - 18:00'
+          ? 'Vista manual · Servicio Diurno (06:00 - 18:00)'
+          : 'Vista manual · Servicio Nocturno (18:00 - 06:00)';
     }
 
-    const puestosCC = data.puestos.filter(
-      (p) => p.zona === ZONA_NEMOCON && isCentroControlPuesto(data, p)
-    );
+    const esNocturno = franja === '18:00 - 06:00';
+    const saludo = esNocturno
+      ? '*Buenas tardes, reporto personal asignado en Centros de Control Sunshine Bouquet servicio nocturno.*'
+      : '*Buenos días, reporto personal asignado en Centros de Control Sunshine Bouquet servicio diurno.*';
 
-    const ccLines =
-      puestosCC.length === 0
-        ? ['Sin centros de control configurados en Nemocón - Suesca y CC.']
-        : puestosCC.map((p) => {
-            const label = formatCentroControlLabel(p.nombre);
-            const person = getAssignedPersonInSlot(data, p.id, targetIso, franja);
-            return `*${label}:* ${person}.`;
-          });
+    const ccSantaMaria = buscarAsignadoPorNombrePuesto(data, ['CC Santa María', 'Santa María', 'Santa Maria'], targetIso, franja);
+    const ccBetania = buscarAsignadoPorNombrePuesto(data, ['CC Betania', 'Betania'], targetIso, franja);
+    const ccCerezo = buscarAsignadoPorNombrePuesto(data, ['CC El Cerezo', 'El Cerezo'], targetIso, franja);
+    const ccKimbaya = buscarAsignadoPorNombrePuesto(data, ['CC Kimbaya', 'Kimbaya'], targetIso, franja);
+    const ccSanMarino = buscarAsignadoPorNombrePuesto(data, ['CC San Marino', 'San Marino'], targetIso, franja);
+    const ccPradera = buscarAsignadoPorNombrePuesto(data, ['CC La Pradera', 'La Pradera'], targetIso, franja);
+    const ccBouquetera = buscarAsignadoPorNombrePuesto(data, ['CC Bouquetera', 'Bouquetera'], targetIso, franja);
 
     const text = [
       `*${ColombiaHolidays.formatDDMMYYYY(targetIso)}*`,
       '',
       saludo,
       '',
-      ...ccLines.flatMap((line, idx) => (idx < ccLines.length - 1 ? [line, ''] : [line])),
+      `*Santa María:* ${ccSantaMaria}.`,
+      '',
+      `*Betania:* ${ccBetania}.`,
+      '',
+      `*El Cerezo:* ${ccCerezo}.`,
+      '',
+      `*Kimbaya:* ${ccKimbaya}.`,
+      '',
+      `*San Marino:* ${ccSanMarino}.`,
+      '',
+      `*La Pradera:* ${ccPradera}.`,
+      '',
+      `*Bouquetera:* ${ccBouquetera}.`,
     ].join('\n');
 
     return { text, statusBadge };
@@ -1241,23 +1306,32 @@ const ViseApp = (() => {
 
   function buildReporteCambioSupervisores(data, refDateIso, relevoMode) {
     const now = new Date();
+    const mins = now.getHours() * 60 + now.getMinutes();
+    const todayIso = getTodayLocalIso();
+    const targetIso = refDateIso || todayIso;
+
+    // Regla 2h antes: 04:00 a 15:59 -> relevo 05:30 | 16:00 a 03:59 -> relevo 17:30
     const horaRelevo =
-      relevoMode === 'AUTO' ? (now.getHours() < 12 ? '05:30' : '17:30') : relevoMode;
+      relevoMode === 'AUTO'
+        ? mins >= 240 && mins < 960
+          ? '05:30'
+          : '17:30'
+        : relevoMode;
 
     let saliente = 'Sin asignar';
     let entrante = 'Sin asignar';
 
     if (horaRelevo === '05:30') {
-      const prevIso = ColombiaHolidays.addDaysIso(refDateIso, -1);
-      saliente = findSupervisorForShift(data, ZONA_NEMOCON, prevIso, '18:00 - 06:00');
-      entrante = findSupervisorForShift(data, ZONA_NEMOCON, refDateIso, '06:00 - 18:00');
+      const prevIso = ColombiaHolidays.addDaysIso(targetIso, -1);
+      saliente = buscarSupervisorNemocon(data, prevIso, '18:00 - 06:00');
+      entrante = buscarSupervisorNemocon(data, targetIso, '06:00 - 18:00');
     } else {
-      saliente = findSupervisorForShift(data, ZONA_NEMOCON, refDateIso, '06:00 - 18:00');
-      entrante = findSupervisorForShift(data, ZONA_NEMOCON, refDateIso, '18:00 - 06:00');
+      saliente = buscarSupervisorNemocon(data, targetIso, '06:00 - 18:00');
+      entrante = buscarSupervisorNemocon(data, targetIso, '18:00 - 06:00');
     }
 
     return [
-      `*${ColombiaHolidays.formatDDMMYYYY(refDateIso)}*`,
+      `*${ColombiaHolidays.formatDDMMYYYY(targetIso)}*`,
       '',
       `*${horaRelevo}*`,
       '',
@@ -1277,35 +1351,47 @@ const ViseApp = (() => {
   function renderReportesTab() {
     const data = ViseStorage.loadData();
     const refInput = document.getElementById('rep-fecha-ref');
-    const refDateIso = refInput && refInput.value ? refInput.value : getLocalIsoDate();
+    if (refInput && !refInput.value) {
+      refInput.value = getTodayLocalIso();
+    }
+    const refDateIso = refInput && refInput.value ? refInput.value : getTodayLocalIso();
 
-    // El reporte de OMTS solo lo maneja la zona NEMOCÓN - SUESCA Y CC (y el Coordinador)
     const cardOmt = document.getElementById('card-reporte-omt');
-    if (
-      currentSession &&
-      currentSession.rol === 'SUPERVISOR' &&
-      currentSession.zona !== ZONA_NEMOCON
-    ) {
-      cardOmt.classList.add('hidden');
-    } else {
-      cardOmt.classList.remove('hidden');
+    if (cardOmt) {
+      if (
+        currentSession &&
+        currentSession.rol === 'SUPERVISOR' &&
+        currentSession.zona !== ZONA_NEMOCON
+      ) {
+        cardOmt.classList.add('hidden');
+      } else {
+        cardOmt.classList.remove('hidden');
+      }
     }
 
-    const servicioJornada = document.getElementById('rep-servicio-jornada').value;
-    const omtJornada = document.getElementById('rep-omt-jornada').value;
-    const relevoMode = document.getElementById('rep-sup-relevo').value;
+    const servicioJornada = document.getElementById('rep-servicio-jornada')?.value || 'AUTO';
+    const omtJornada = document.getElementById('rep-omt-jornada')?.value || 'AUTO';
+    const relevoMode = document.getElementById('rep-sup-relevo')?.value || 'AUTO';
 
-    const servRes = buildReportePersonalEnServicio(data, refDateIso, servicioJornada);
-    document.getElementById('rep-text-servicio').textContent = servRes.text;
-    document.getElementById('rep-servicio-status-badge').textContent = servRes.statusBadge;
+    const elServicio = document.getElementById('rep-text-servicio');
+    if (elServicio) {
+      elServicio.textContent = buildReportePersonalEnServicio(data, refDateIso, servicioJornada);
+    }
 
     const omtRes = buildReporteOMTSiguienteTurno(data, refDateIso, omtJornada);
-    document.getElementById('rep-text-omt').textContent = omtRes.text;
-    document.getElementById('rep-omt-status-badge').textContent = omtRes.statusBadge;
+    const elOmt = document.getElementById('rep-text-omt');
+    if (elOmt) {
+      elOmt.textContent = omtRes.text;
+    }
+    const elOmtBadge = document.getElementById('rep-omt-status-badge');
+    if (elOmtBadge) {
+      elOmtBadge.textContent = omtRes.statusBadge;
+    }
 
-    const supRes = buildReporteCambioSupervisores(data, refDateIso, relevoMode);
-    document.getElementById('rep-text-supervisores').textContent = supRes.text;
-    document.getElementById('rep-sup-status-badge').textContent = supRes.statusBadge;
+    const elSup = document.getElementById('rep-text-supervisores');
+    if (elSup) {
+      elSup.textContent = buildReporteCambioSupervisores(data, refDateIso, relevoMode);
+    }
   }
 
   // ==================== EVENTOS E INICIALIZACIÓN ====================
