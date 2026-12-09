@@ -382,6 +382,34 @@
                 <select id="gen-puesto"></select>
               </div>
               <div class="form-group">
+                <label for="gen-year">Año *</label>
+                <select id="gen-year"></select>
+              </div>
+              <div class="form-group">
+                <label for="gen-month">Mes *</label>
+                <select id="gen-month">
+                  <option value="0">Enero</option>
+                  <option value="1">Febrero</option>
+                  <option value="2">Marzo</option>
+                  <option value="3">Abril</option>
+                  <option value="4">Mayo</option>
+                  <option value="5">Junio</option>
+                  <option value="6">Julio</option>
+                  <option value="7">Agosto</option>
+                  <option value="8">Septiembre</option>
+                  <option value="9">Octubre</option>
+                  <option value="10">Noviembre</option>
+                  <option value="11">Diciembre</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="gen-quincena">Quincena *</label>
+                <select id="gen-quincena">
+                  <option value="1">1ra Quincena (01 al 15)</option>
+                  <option value="2">2da Quincena (16 al fin de mes)</option>
+                </select>
+              </div>
+              <div class="form-group">
                 <label for="gen-modo-ciclo">Modalidad de Inicio de Ciclo *</label>
                 <select id="gen-modo-ciclo">
                   <option value="CONTINUAR">Continuar secuencia de la quincena anterior</option>
@@ -389,6 +417,17 @@
                 </select>
               </div>
             </div>
+
+            <div id="gen-ciclos-container" class="ciclos-box"></div>
+
+            <div style="margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap;">
+              <button type="button" id="btn-generar-malla" class="btn btn-primary">
+                <i class="fa-solid fa-play"></i> Generar Programación de la Quincena
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
 
             <div id="gen-ciclos-container" class="ciclos-box"></div>
 
@@ -606,7 +645,6 @@
         </div>
       </section>
     </main>
-    </main>
 
 <!-- ==================== PIE DE PÁGINA CORPORATIVO ==================== -->
 <footer class="app-footer">
@@ -752,13 +790,13 @@
     </div>
   </div>
   <!-- Firebase Realtime Database (SDK Compat) -->
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 
-<script src="JS/holidays.js"></script>
-<script src="JS/storage.js"></script>
-<script src="JS/scheduler.js"></script>
-<script src="JS/reports.js"></script>
-<script src="JS/app.js"></script>
+  <script src="JS/holidays.js"></script>
+  <script src="JS/storage.js"></script>
+  <script src="JS/scheduler.js"></script>
+  <script src="JS/reports.js"></script>
+  <script src="JS/app.js"></script>
 </body>
 </html>
