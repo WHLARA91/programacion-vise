@@ -452,7 +452,7 @@ const ViseApp = (() => {
 
     document.getElementById('tbody-consolidado-no-prestados').innerHTML =
       noPrestados.length === 0
-        ? `<tr><td colspan="6">Sin servicios no prestados en esta quincena.</td></tr>`
+        ? `<tr><td colspan="4">Sin servicios no prestados en esta quincena.</td></tr>`
         : noPrestados
             .map(
               (np) => `
@@ -607,7 +607,7 @@ const ViseApp = (() => {
 
     document.getElementById('tbody-puestos').innerHTML =
       puestosVisibles.length === 0
-        ? `<tr><td colspan="5">No hay puestos registrados en esta zona.</td></tr>`
+        ? `<tr><td colspan="4">No hay puestos registrados en esta zona.</td></tr>`
         : puestosVisibles
             .map(
               (p) => `
@@ -615,7 +615,7 @@ const ViseApp = (() => {
                 <td><strong>${p.codigo}</strong></td>
                 <td>${p.nombre}</td>
                 <td>${p.tipo}</td>
-                <td>
+                <td style="white-space:nowrap;">
                   <button type="button" class="btn btn-primary btn-sm btn-edit-puesto" data-id="${p.id}">Editar</button>
                   <button type="button" class="btn btn-danger btn-sm btn-del-puesto" data-id="${p.id}">Eliminar</button>
                 </td>
@@ -638,7 +638,7 @@ const ViseApp = (() => {
 
     document.getElementById('tbody-colaboradores').innerHTML =
       colabsVisibles.length === 0
-        ? `<tr><td colspan="7">No hay colaboradores registrados en esta zona.</td></tr>`
+        ? `<tr><td colspan="6">No hay colaboradores registrados en esta zona.</td></tr>`
         : colabsVisibles
             .map((c) => {
               const p = data.puestos.find((x) => x.id === c.puestoId);
@@ -649,7 +649,10 @@ const ViseApp = (() => {
                   <td>${c.cargo}</td>
                   <td>${p ? p.nombre : ''}</td>
                   <td class="color-${c.color}"><strong>${c.color.toUpperCase()}</strong></td>
-                  <td><button type="button" class="btn btn-danger btn-sm btn-del-colab" data-id="${c.id}">Eliminar</button></td>
+                  <td style="white-space:nowrap;">
+                    <button type="button" class="btn btn-primary btn-sm btn-edit-colab" data-id="${c.id}">Editar</button>
+                    <button type="button" class="btn btn-danger btn-sm btn-del-colab" data-id="${c.id}">Eliminar</button>
+                  </td>
                 </tr>`;
             })
             .join('');
@@ -675,6 +678,39 @@ const ViseApp = (() => {
         if (!confirm('¿Desea eliminar este puesto y su programación asociada?')) return;
         ViseStorage.deletePuesto(btn.dataset.id);
         refreshAllViews();
+      });
+    });
+
+    document.querySelectorAll('.btn-edit-colab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const c = ViseStorage.loadData().colaboradores.find((x) => x.id === btn.dataset.id);
+        if (!c) return;
+
+        const formColab = document.getElementById('form-colaborador');
+        let editIdInput = document.getElementById('colab-edit-id');
+        if (!editIdInput && formColab) {
+          editIdInput = document.createElement('input');
+          editIdInput.type = 'hidden';
+          editIdInput.id = 'colab-edit-id';
+          formColab.prepend(editIdInput);
+        }
+        if (editIdInput) editIdInput.value = c.id;
+
+        document.getElementById('colab-cc').value = c.cc;
+        document.getElementById('colab-nombre').value = c.nombre;
+        document.getElementById('colab-cargo').value = c.cargo;
+        document.getElementById('colab-puesto').value = c.puestoId;
+        document.getElementById('colab-color').value = c.color;
+        const ingresoEl = document.getElementById('colab-ingreso') || document.getElementById('colab-fecha-ingreso');
+        if (ingresoEl) ingresoEl.value = c.fechaIngreso || '';
+
+        const titleEl = document.getElementById('colab-form-title');
+        if (titleEl) titleEl.textContent = 'Editar Colaborador';
+
+        const cancelBtn = document.getElementById('btn-cancel-edit-colab') || document.getElementById('btn-cancel-colab');
+        if (cancelBtn) cancelBtn.classList.remove('hidden');
+
+        formColab?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       });
     });
 
@@ -854,9 +890,15 @@ const ViseApp = (() => {
     const nov = data.novedades.find((n) => n.id === novId);
     if (!nov) return;
 
+    const modalEl = document.getElementById('modal-edit-novedad');
+    if (!modalEl) {
+      alert('No se encontró el modal de edición de novedades en index.html (#modal-edit-novedad).');
+      return;
+    }
+
     document.getElementById('edit-nov-id').value = nov.id;
-    document.getElementById('edit-nov-colab-label').textContent =
-      `Colaborador: ${nov.nombre} (CC: ${nov.cc})`;
+    const labelEl = document.getElementById('edit-nov-colab-label');
+    if (labelEl) labelEl.textContent = `Colaborador: ${nov.nombre} (CC: ${nov.cc})`;
     document.getElementById('edit-nov-tipo').value = nov.tipo;
     document.getElementById('edit-nov-turno').value =
       nov.turno === '06:00 - 18:00' || nov.turno === '18:00 - 06:00' ? nov.turno : 'AUTO';
@@ -864,7 +906,7 @@ const ViseApp = (() => {
     document.getElementById('edit-nov-fecha-fin').value = nov.fechaFin;
     document.getElementById('edit-nov-observacion').value = nov.observacion || '';
 
-    document.getElementById('modal-edit-novedad').classList.remove('hidden');
+    modalEl.classList.remove('hidden');
   }
 
   // ==================== TAB 5: REPORTE INDIVIDUAL ====================
@@ -972,12 +1014,6 @@ const ViseApp = (() => {
       .trim();
   }
 
-  /**
-   * Ventana de anticipación de 2 horas para los 3 reportes:
-   * - 04:00 a 15:59 -> Proyecta Turno Diurno (06:00 - 18:00) y Relevo 05:30 del día refDateIso
-   * - 16:00 a 23:59 -> Proyecta Turno Nocturno (18:00 - 06:00) y Relevo 17:30 del día refDateIso
-   * - 00:00 a 03:59 -> Mantiene Turno Nocturno (18:00 - 06:00) y Relevo 17:30 del día anterior (si es hoy)
-   */
   function getReporteWindow2H(refDateIso) {
     const now = new Date();
     const mins = now.getHours() * 60 + now.getMinutes();
@@ -1005,7 +1041,6 @@ const ViseApp = (() => {
       };
     }
 
-    // Madrugada 00:00 - 03:59 (antes de las 04:00 aún corresponde al nocturno que inició ayer)
     const targetIso =
       refDateIso === todayIso ? ColombiaHolidays.addDaysIso(refDateIso, -1) : refDateIso;
 
@@ -1040,6 +1075,7 @@ const ViseApp = (() => {
 
   function isCentroControlPuesto(data, puesto) {
     const normName = normalizeText(puesto.nombre);
+    if (normName.includes('PORTERIA')) return false;
     if (
       normName.startsWith('CC ') ||
       normName.includes('CENTRO DE CONTROL') ||
@@ -1148,13 +1184,27 @@ const ViseApp = (() => {
     return colab ? formatNombrePropio(colab.nombre) : 'Sin asignar';
   }
 
-  function buscarAsignadoPorNombrePuesto(data, nombresPosibles, isoDate, franja) {
+  function buscarAsignadoPorNombrePuesto(data, nombresPosibles, isoDate, franja, opciones = {}) {
     const candidatos = nombresPosibles.map(normTexto);
     const puestosNemocon = data.puestos.filter((p) => p.zona === ZONA_NEMOCON);
 
+    const filtrados = puestosNemocon.filter((p) => {
+      const n = normTexto(p.nombre);
+      if (opciones.soloCC) {
+        return (
+          !n.includes('porteria') &&
+          (n.startsWith('cc ') || n.startsWith('cc-') || n.includes('centro') || candidatos.includes(n))
+        );
+      }
+      if (opciones.excluirCC) {
+        return !n.startsWith('cc ') && !n.startsWith('cc-') && !n.includes('centro');
+      }
+      return true;
+    });
+
     const puesto =
-      puestosNemocon.find((p) => candidatos.includes(normTexto(p.nombre))) ||
-      puestosNemocon.find((p) =>
+      filtrados.find((p) => candidatos.includes(normTexto(p.nombre))) ||
+      filtrados.find((p) =>
         candidatos.some((cand) => normTexto(p.nombre).includes(cand))
       );
 
@@ -1198,18 +1248,18 @@ const ViseApp = (() => {
       ? '*Buenas tardes, a la hora se reporta dispositivo de vigilancia y seguridad Sunshine Bouquet, personal asignado en servicio nocturno.*'
       : '*Buenos días, a la hora se reporta dispositivo de vigilancia y seguridad Sunshine Bouquet, personal asignado en servicio diurno.*';
 
-    const p1 = buscarAsignadoPorNombrePuesto(data, ['Portería #1', 'Porteria 1', 'Portería 1'], targetIso, franja);
-    const p3 = buscarAsignadoPorNombrePuesto(data, ['Portería #3', 'Porteria 3', 'Portería 3'], targetIso, franja);
-    const astral = buscarAsignadoPorNombrePuesto(data, ['Astral'], targetIso, franja);
-    const staCatalina = buscarAsignadoPorNombrePuesto(data, ['Santa Catalina'], targetIso, franja);
+    const p1 = buscarAsignadoPorNombrePuesto(data, ['Portería #1', 'Porteria 1', 'Portería 1'], targetIso, franja, { excluirCC: true });
+    const p3 = buscarAsignadoPorNombrePuesto(data, ['Portería #3', 'Porteria 3', 'Portería 3'], targetIso, franja, { excluirCC: true });
+    const astral = buscarAsignadoPorNombrePuesto(data, ['Astral'], targetIso, franja, { excluirCC: true });
+    const staCatalina = buscarAsignadoPorNombrePuesto(data, ['Santa Catalina'], targetIso, franja, { excluirCC: true });
 
-    const ccSantaMaria = buscarAsignadoPorNombrePuesto(data, ['CC Santa María', 'Santa María', 'Santa Maria'], targetIso, franja);
-    const ccBetania = buscarAsignadoPorNombrePuesto(data, ['CC Betania', 'Betania'], targetIso, franja);
-    const ccCerezo = buscarAsignadoPorNombrePuesto(data, ['CC El Cerezo', 'El Cerezo'], targetIso, franja);
-    const ccKimbaya = buscarAsignadoPorNombrePuesto(data, ['CC Kimbaya', 'Kimbaya'], targetIso, franja);
-    const ccSanMarino = buscarAsignadoPorNombrePuesto(data, ['CC San Marino', 'San Marino'], targetIso, franja);
-    const ccPradera = buscarAsignadoPorNombrePuesto(data, ['CC La Pradera', 'La Pradera'], targetIso, franja);
-    const ccBouquetera = buscarAsignadoPorNombrePuesto(data, ['CC Bouquetera', 'Bouquetera'], targetIso, franja);
+    const ccSantaMaria = buscarAsignadoPorNombrePuesto(data, ['CC Santa María', 'CC Santa Maria', 'Santa María', 'Santa Maria'], targetIso, franja, { soloCC: true });
+    const ccBetania = buscarAsignadoPorNombrePuesto(data, ['CC Betania', 'Betania'], targetIso, franja, { soloCC: true });
+    const ccCerezo = buscarAsignadoPorNombrePuesto(data, ['CC El Cerezo', 'El Cerezo'], targetIso, franja, { soloCC: true });
+    const ccKimbaya = buscarAsignadoPorNombrePuesto(data, ['CC Kimbaya', 'Kimbaya'], targetIso, franja, { soloCC: true });
+    const ccSanMarino = buscarAsignadoPorNombrePuesto(data, ['CC San Marino', 'San Marino'], targetIso, franja, { soloCC: true });
+    const ccPradera = buscarAsignadoPorNombrePuesto(data, ['CC La Pradera', 'La Pradera'], targetIso, franja, { soloCC: true });
+    const ccBouquetera = buscarAsignadoPorNombrePuesto(data, ['CC Bouquetera', 'Bouquetera'], targetIso, franja, { soloCC: true });
 
     const supervisor = buscarSupervisorNemocon(data, targetIso, franja);
 
@@ -1283,13 +1333,13 @@ const ViseApp = (() => {
       ? '*Buenas tardes, reporto personal asignado en Centros de Control Sunshine Bouquet servicio nocturno.*'
       : '*Buenos días, reporto personal asignado en Centros de Control Sunshine Bouquet servicio diurno.*';
 
-    const ccSantaMaria = buscarAsignadoPorNombrePuesto(data, ['CC Santa María', 'Santa María', 'Santa Maria'], targetIso, franja);
-    const ccBetania = buscarAsignadoPorNombrePuesto(data, ['CC Betania', 'Betania'], targetIso, franja);
-    const ccCerezo = buscarAsignadoPorNombrePuesto(data, ['CC El Cerezo', 'El Cerezo'], targetIso, franja);
-    const ccKimbaya = buscarAsignadoPorNombrePuesto(data, ['CC Kimbaya', 'Kimbaya'], targetIso, franja);
-    const ccSanMarino = buscarAsignadoPorNombrePuesto(data, ['CC San Marino', 'San Marino'], targetIso, franja);
-    const ccPradera = buscarAsignadoPorNombrePuesto(data, ['CC La Pradera', 'La Pradera'], targetIso, franja);
-    const ccBouquetera = buscarAsignadoPorNombrePuesto(data, ['CC Bouquetera', 'Bouquetera'], targetIso, franja);
+    const ccSantaMaria = buscarAsignadoPorNombrePuesto(data, ['CC Santa María', 'CC Santa Maria', 'Santa María', 'Santa Maria'], targetIso, franja, { soloCC: true });
+    const ccBetania = buscarAsignadoPorNombrePuesto(data, ['CC Betania', 'Betania'], targetIso, franja, { soloCC: true });
+    const ccCerezo = buscarAsignadoPorNombrePuesto(data, ['CC El Cerezo', 'El Cerezo'], targetIso, franja, { soloCC: true });
+    const ccKimbaya = buscarAsignadoPorNombrePuesto(data, ['CC Kimbaya', 'Kimbaya'], targetIso, franja, { soloCC: true });
+    const ccSanMarino = buscarAsignadoPorNombrePuesto(data, ['CC San Marino', 'San Marino'], targetIso, franja, { soloCC: true });
+    const ccPradera = buscarAsignadoPorNombrePuesto(data, ['CC La Pradera', 'La Pradera'], targetIso, franja, { soloCC: true });
+    const ccBouquetera = buscarAsignadoPorNombrePuesto(data, ['CC Bouquetera', 'Bouquetera'], targetIso, franja, { soloCC: true });
 
     const text = [
       `*${ColombiaHolidays.formatDDMMYYYY(targetIso)}*`,
@@ -1472,16 +1522,16 @@ const ViseApp = (() => {
       currentQuincena = Number(e.target.value);
       refreshAllViews();
     });
-    
+
     document.getElementById('btn-current-quincena')?.addEventListener('click', () => {
-    const cur = new Date();
-    currentYear = cur.getFullYear();
-    currentMonth = cur.getMonth();
-    currentQuincena = cur.getDate() <= 15 ? 1 : 2;
-    document.getElementById('filter-year').value = currentYear;
-    document.getElementById('filter-month').value = currentMonth;
-    document.getElementById('filter-quincena').value = currentQuincena;
-    refreshAllViews();
+      const cur = new Date();
+      currentYear = cur.getFullYear();
+      currentMonth = cur.getMonth();
+      currentQuincena = cur.getDate() <= 15 ? 1 : 2;
+      document.getElementById('filter-year').value = currentYear;
+      document.getElementById('filter-month').value = currentMonth;
+      document.getElementById('filter-quincena').value = currentQuincena;
+      refreshAllViews();
     });
 
     document.getElementById('btn-clear-highlight').addEventListener('click', () => {
@@ -1529,22 +1579,56 @@ const ViseApp = (() => {
       document.getElementById('puesto-zona').value = activeZona;
     });
 
-    document.getElementById('form-colaborador').addEventListener('submit', (e) => {
+    document.getElementById('form-colaborador')?.addEventListener('submit', (e) => {
       e.preventDefault();
       try {
-        ViseStorage.addColaborador({
-          cc: document.getElementById('colab-cc').value,
-          nombre: document.getElementById('colab-nombre').value,
+        const editId = document.getElementById('colab-edit-id')?.value || '';
+        const ingresoEl = document.getElementById('colab-ingreso') || document.getElementById('colab-fecha-ingreso');
+        const payload = {
+          id: editId || undefined,
+          cc: document.getElementById('colab-cc').value.trim(),
+          nombre: document.getElementById('colab-nombre').value.trim(),
           cargo: document.getElementById('colab-cargo').value,
           puestoId: document.getElementById('colab-puesto').value,
           color: document.getElementById('colab-color').value,
-          fechaIngreso: document.getElementById('colab-ingreso').value,
-        });
+          fechaIngreso: ingresoEl ? ingresoEl.value : '',
+        };
+
+        if (editId) {
+          if (typeof ViseStorage.updateColaborador === 'function') {
+            ViseStorage.updateColaborador(payload);
+          } else if (typeof ViseStorage.saveColaborador === 'function') {
+            ViseStorage.saveColaborador(payload);
+          } else {
+            const data = ViseStorage.loadData();
+            const idx = data.colaboradores.findIndex((c) => c.id === editId);
+            if (idx === -1) throw new Error('Colaborador no encontrado.');
+            data.colaboradores[idx] = { ...data.colaboradores[idx], ...payload };
+            ViseStorage.saveData(data);
+          }
+        } else {
+          ViseStorage.addColaborador(payload);
+        }
+
         e.target.reset();
+        if (document.getElementById('colab-edit-id')) document.getElementById('colab-edit-id').value = '';
+        const titleEl = document.getElementById('colab-form-title');
+        if (titleEl) titleEl.textContent = 'Registrar Colaborador';
+        const cancelBtn = document.getElementById('btn-cancel-edit-colab') || document.getElementById('btn-cancel-colab');
+        if (cancelBtn) cancelBtn.classList.add('hidden');
         refreshAllViews();
       } catch (err) {
         alert(err.message);
       }
+    });
+
+    const cancelColabBtn = document.getElementById('btn-cancel-edit-colab') || document.getElementById('btn-cancel-colab');
+    cancelColabBtn?.addEventListener('click', () => {
+      document.getElementById('form-colaborador')?.reset();
+      if (document.getElementById('colab-edit-id')) document.getElementById('colab-edit-id').value = '';
+      const titleEl = document.getElementById('colab-form-title');
+      if (titleEl) titleEl.textContent = 'Registrar Colaborador';
+      cancelColabBtn.classList.add('hidden');
     });
 
     document.getElementById('swap-puesto').addEventListener('change', syncSwapColaboradoresSelects);
@@ -1671,24 +1755,39 @@ const ViseApp = (() => {
       }
     });
 
-    document.getElementById('btn-close-modal-nov').addEventListener('click', () => {
-      document.getElementById('modal-edit-novedad').classList.add('hidden');
+    document.getElementById('btn-close-modal-nov')?.addEventListener('click', () => {
+      document.getElementById('modal-edit-novedad')?.classList.add('hidden');
     });
-    document.getElementById('btn-cancel-modal-nov').addEventListener('click', () => {
-      document.getElementById('modal-edit-novedad').classList.add('hidden');
+    document.getElementById('btn-cancel-modal-nov')?.addEventListener('click', () => {
+      document.getElementById('modal-edit-novedad')?.classList.add('hidden');
     });
-    document.getElementById('form-edit-novedad').addEventListener('submit', (e) => {
+    document.getElementById('form-edit-novedad')?.addEventListener('submit', (e) => {
       e.preventDefault();
       try {
-        ViseStorage.editarNovedad({
-          id: document.getElementById('edit-nov-id').value,
+        const novId = document.getElementById('edit-nov-id').value;
+        const payload = {
+          id: novId,
           tipo: document.getElementById('edit-nov-tipo').value,
           turnoManual: document.getElementById('edit-nov-turno').value,
           fechaInicio: document.getElementById('edit-nov-fecha-inicio').value,
           fechaFin: document.getElementById('edit-nov-fecha-fin').value,
           observacion: document.getElementById('edit-nov-observacion').value,
-        });
-        document.getElementById('modal-edit-novedad').classList.add('hidden');
+        };
+
+        if (typeof ViseStorage.editarNovedad === 'function') {
+          ViseStorage.editarNovedad(payload);
+        } else {
+          const data = ViseStorage.loadData();
+          const orig = data.novedades.find((n) => n.id === novId);
+          if (!orig) throw new Error('Novedad no encontrada.');
+          ViseStorage.deleteNovedad(novId);
+          ViseStorage.registrarNovedad({
+            cc: orig.cc,
+            ...payload,
+          });
+        }
+
+        document.getElementById('modal-edit-novedad')?.classList.add('hidden');
         refreshAllViews();
         alert('Novedad actualizada correctamente.');
       } catch (err) {
@@ -1775,11 +1874,11 @@ const ViseApp = (() => {
 document.addEventListener('DOMContentLoaded', ViseApp.init);
 
 // Sincronización en tiempo real entre dispositivos (Firebase)
-  if (typeof ViseStorage.initRealtimeSync === 'function') {
-    ViseStorage.initRealtimeSync(() => {
-      if (typeof ViseStorage.getSession === 'function' && !ViseStorage.getSession()) return;
-      const modalEl = document.getElementById('modal-edit-shift');
-      if (modalEl && !modalEl.classList.contains('hidden')) return;
-      if (typeof renderDashboard === 'function') renderDashboard();
-    });
-  }
+if (typeof ViseStorage.initRealtimeSync === 'function') {
+  ViseStorage.initRealtimeSync(() => {
+    if (typeof ViseStorage.getSession === 'function' && !ViseStorage.getSession()) return;
+    const modalEl = document.getElementById('modal-edit-shift');
+    if (modalEl && !modalEl.classList.contains('hidden')) return;
+    if (typeof renderDashboard === 'function') renderDashboard();
+  });
+}
