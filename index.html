@@ -51,7 +51,8 @@
 </footer>
     </div>
   </div>
- 
+
+ 
 
   <!-- APLICACIÓN PRINCIPAL -->
   <div id="app-container" class="app-shell hidden">
@@ -61,7 +62,7 @@
           <i class="fa-solid fa-shield-halved"></i>
           <div>
             <strong>VISE LTDA</strong>
-            <span>Programación Operativa Sunshine Bouquet</span>
+            <span>Programación Operativa contrato Sunshine Bouquet</span>
           </div>
         </div>
         <span id="user-role-badge" class="role-badge"></span>
@@ -187,7 +188,7 @@
         <div class="two-col-grid">
           <div class="card section-block">
             <div class="section-header header-green">
-              <h2><i class="fa-solid fa-circle-plus"></i> Consolidado de Servicios Adicionales (Quincena)</h2>
+              <h2><i class="fa-solid fa-circle-plus"></i> Consolidado de Servicios Adicionales (Quincena actual)</h2>
             </div>
             <div class="table-responsive">
               <table class="data-table">
@@ -198,7 +199,7 @@
                     <th>Turno</th>
                     <th>CC</th>
                     <th>Nombre</th>
-                    <th>Observación</th>
+                    <th>Motivo</th>
                   </tr>
                 </thead>
                 <tbody id="tbody-consolidado-adicionales"></tbody>
@@ -208,7 +209,7 @@
 
           <div class="card section-block">
             <div class="section-header header-red">
-              <h2><i class="fa-solid fa-circle-xmark"></i> Consolidado de Servicios No Prestados (Quincena)</h2>
+              <h2><i class="fa-solid fa-circle-xmark"></i> Consolidado de Servicios No Prestados (Quincena actual)</h2>
             </div>
             <div class="table-responsive">
               <table class="data-table">
@@ -271,7 +272,6 @@
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>Zona</th>
                     <th>Código</th>
                     <th>Puesto</th>
                     <th>Esquema</th>
@@ -311,9 +311,9 @@
               <div class="form-group">
                 <label for="colab-color">Color / Tripleta *</label>
                 <select id="colab-color" required>
-                  <option value="gris">Gris (1° Tripleta)</option>
-                  <option value="fucsia">Fucsia (2° Tripleta)</option>
-                  <option value="cian">Cian (3° Tripleta)</option>
+                  <option value="gris">Gris </option>
+                  <option value="fucsia">Fucsia </option>
+                  <option value="cian">Cian </option>
                 </select>
               </div>
               <div class="form-group">
@@ -334,7 +334,6 @@
                     <th>Cargo</th>
                     <th>Puesto</th>
                     <th>Color</th>
-                    <th>Estado</th>
                     <th>Acción</th>
                   </tr>
                 </thead>
@@ -374,7 +373,7 @@
       <section id="tab-generador" class="tab-panel">
         <div class="card section-block">
           <div class="section-header">
-            <h2><i class="fa-solid fa-gears"></i> Generador Automático de Malla Quincenal</h2>
+            <h2><i class="fa-solid fa-gears"></i> Generador Automático de Programación</h2>
           </div>
           <div style="padding: 16px;">
             <div class="form-grid">
@@ -502,10 +501,10 @@
             </div>
             <div class="form-group" style="display:flex; align-items:flex-end; gap:8px;">
               <button type="button" id="btn-export-ind-excel" class="btn btn-success btn-sm">
-                <i class="fa-solid fa-file-excel"></i> Excel
+                <i class="fa-solid fa-file-excel"></i> Exportar a Excel
               </button>
               <button type="button" id="btn-export-ind-pdf" class="btn btn-danger btn-sm">
-                <i class="fa-solid fa-file-pdf"></i> PDF Completo
+                <i class="fa-solid fa-file-pdf"></i> Generar PDF
               </button>
             </div>
           </div>
@@ -639,10 +638,10 @@
           <label for="edit-shift-estado">Tipo de Asignación *</label>
           <select id="edit-shift-estado" required>
             <option value="TITULAR">Colaborador Titular del Puesto</option>
-            <option value="DISPONIBLE">Disponible (Relevo de zona)</option>
+            <option value="DISPONIBLE">Disponible </option>
             <option value="ADICIONAL">Turno Adicional</option>
             <option value="NO_PRESTADO">Servicio No Prestado</option>
-            <option value="VACIO">Dejar Vacío / En Blanco</option>
+            <option value="VACIO">Dejar Vacío </option>
           </select>
         </div>
 
