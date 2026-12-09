@@ -1,9 +1,5 @@
 /**
  * Controlador Principal de Interfaz (UI) — VISE LTDA
- * - Resaltado de programación de un colaborador exclusivamente al dar clic
- * - Edición completa de novedades
- * - Pestaña Reportes: los 3 reportes operativos se actualizan automáticamente 2 horas antes
- *   del inicio del siguiente turno (04:00 para Diurno / Relevo 05:30 y 16:00 para Nocturno / Relevo 17:30)
  */
 const ViseApp = (() => {
   let currentSession = null;
@@ -99,7 +95,7 @@ const ViseApp = (() => {
       puestoZonaSel.disabled = false;
       puestoZonaSel.value = activeZona;
     } else {
-      badge.textContent = `${session.nombre} (SUPERVISOR - ${session.zona})`;
+      badge.textContent = `${session.nombre}`;
       zoneBar.classList.add('hidden');
       activeZona = session.zona;
       puestoZonaSel.value = session.zona;
@@ -616,7 +612,6 @@ const ViseApp = (() => {
             .map(
               (p) => `
               <tr>
-                <td>${p.zona}</td>
                 <td><strong>${p.codigo}</strong></td>
                 <td>${p.nombre}</td>
                 <td>${p.tipo}</td>
@@ -654,7 +649,6 @@ const ViseApp = (() => {
                   <td>${c.cargo}</td>
                   <td>${p ? p.nombre : ''}</td>
                   <td class="color-${c.color}"><strong>${c.color.toUpperCase()}</strong></td>
-                  <td>${c.estado}</td>
                   <td><button type="button" class="btn btn-danger btn-sm btn-del-colab" data-id="${c.id}">Eliminar</button></td>
                 </tr>`;
             })
@@ -1027,8 +1021,8 @@ const ViseApp = (() => {
 
   function getAssignedPersonInSlot(data, puestoId, dateIso, franja) {
     const cell = data.turnos?.[puestoId]?.[dateIso]?.[franja];
-    if (!cell || cell.estado === 'VACIO') return 'Sin asignar';
-    if (cell.estado === 'NO_PRESTADO') return 'Sin cobertura (No prestado)';
+    if (!cell || cell.estado === 'VACIO') return 'Cerrado';
+    if (cell.estado === 'NO_PRESTADO') return 'Cerrado';
     if (cell.estado === 'DISPONIBLE') {
       if (cell.dispNombre) return formatPersonName(cell.dispNombre);
       if (cell.dispCC) {
@@ -1127,8 +1121,8 @@ const ViseApp = (() => {
 
     const esNocturno = franja === '18:00 - 06:00';
     const saludo = esNocturno
-      ? '*Buenas tardes, a la hora se reporta dispositivo de vigilancia y seguridad Sunshine, personal asignado en servicio nocturno.*'
-      : '*Buenos días, a la hora se reporta dispositivo de vigilancia y seguridad Sunshine, personal asignado en servicio diurno.*';
+      ? '*Buenas tardes, a la hora se reporta dispositivo de vigilancia y seguridad Sunshine Bouquet, personal asignado en servicio nocturno.*'
+      : '*Buenos días, a la hora se reporta dispositivo de vigilancia y seguridad Sunshine Bouquet, personal asignado en servicio diurno.*';
 
     const puestosNemocon = data.puestos.filter((p) => p.zona === ZONA_NEMOCON);
     const puestosFincas = puestosNemocon.filter(
