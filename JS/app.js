@@ -1195,11 +1195,11 @@ const ViseApp = (() => {
     return colab ? formatNombrePropio(colab.nombre) : 'Sin asignar';
   }
 
-  function buscarAsignadoPorNombrePuesto(data, nombresPosibles, isoDate, franja, opciones = {}) {
+  function buscarAsignadoPorNombrePuesto(data, zona, nombresPosibles, isoDate, franja, opciones = {}) {
     const candidatos = nombresPosibles.map(normTexto);
-    const puestosNemocon = data.puestos.filter((p) => p.zona === ZONA_NEMOCON);
+    const puestosZona = data.puestos.filter((p) => p.zona === zona);
 
-    const filtrados = puestosNemocon.filter((p) => {
+    const filtrados = puestosZona.filter((p) => {
       const n = normTexto(p.nombre);
       if (opciones.soloCC) {
         return (
@@ -1224,17 +1224,33 @@ const ViseApp = (() => {
     return getNombreColaboradorEnCelda(data, cell);
   }
 
-  function buscarSupervisorNemocon(data, isoDate, franja) {
-    const puestosNemocon = data.puestos.filter((p) => p.zona === ZONA_NEMOCON);
-    const puestoSup = puestosNemocon.find((p) =>
-      normTexto(p.nombre).includes('supervisor')
-    );
-    if (!puestoSup) return 'Sin asignar';
-    const cell = data.turnos?.[puestoSup.id]?.[isoDate]?.[franja];
-    return getNombreColaboradorEnCelda(data, cell);
+  function buscarSupervisorPorZona(data, zona, isoDate, franja) {
+    const puestosZona = data.puestos.filter((p) => p.zona === zona);
+    // 1. Buscar puesto cuyo nombre contenga "supervisor" en esa zona
+    const puestoSup = puestosZona.find((p) => normTexto(p.nombre).includes('supervisor'));
+    if (puestoSup) {
+      const cell = data.turnos?.[puestoSup.id]?.[isoDate]?.[franja];
+      const nombre = getNombreColaboradorEnCelda(data, cell);
+      if (nombre !== 'Sin asignar') return nombre;
+    }
+    // 2. Respaldo: buscar colaborador con cargo Supervisor asignado en esa zona/franja
+    const supColabs = data.colaboradores.filter((c) => c.cargo === 'Supervisor');
+    for (const p of puestosZona) {
+      const cell = data.turnos?.[p.id]?.[isoDate]?.[franja];
+      if (!cell) continue;
+      if ((cell.estado === 'TITULAR' || cell.estado === 'ADICIONAL') && cell.cc) {
+        const match = supColabs.find((s) => s.cc === cell.cc);
+        if (match) return formatNombrePropio(match.nombre);
+      }
+      if (cell.estado === 'DISPONIBLE' && cell.dispCC) {
+        const match = supColabs.find((s) => s.cc === cell.dispCC);
+        if (match) return formatNombrePropio(match.nombre);
+      }
+    }
+    return 'Sin asignar';
   }
 
-  function buildReportePersonalEnServicio(data, refDateIso, jornadaMode) {
+  function buildReportePersonalEnServicio(data, zona, refDateIso, jornadaMode) {
     const now = new Date();
     const mins = now.getHours() * 60 + now.getMinutes();
     const todayIso = getTodayLocalIso();
@@ -1259,54 +1275,177 @@ const ViseApp = (() => {
       ? '*Buenas tardes, a la hora se reporta dispositivo de vigilancia y seguridad Sunshine Bouquet, personal asignado en servicio nocturno.*'
       : '*Buenos días, a la hora se reporta dispositivo de vigilancia y seguridad Sunshine Bouquet, personal asignado en servicio diurno.*';
 
-    const p1 = buscarAsignadoPorNombrePuesto(data, ['Portería #1', 'Porteria 1', 'Portería 1'], targetIso, franja, { excluirCC: true });
-    const p3 = buscarAsignadoPorNombrePuesto(data, ['Portería #3', 'Porteria 3', 'Portería 3'], targetIso, franja, { excluirCC: true });
-    const astral = buscarAsignadoPorNombrePuesto(data, ['Astral'], targetIso, franja, { excluirCC: true });
-    const staCatalina = buscarAsignadoPorNombrePuesto(data, ['Santa Catalina'], targetIso, franja, { excluirCC: true });
+    const supervisor = buscarSupervisorPorZona(data, zona, targetIso, franja);
 
-    const ccSantaMaria = buscarAsignadoPorNombrePuesto(data, ['CC Santa María', 'CC Santa Maria', 'Santa María', 'Santa Maria'], targetIso, franja, { soloCC: true });
-    const ccBetania = buscarAsignadoPorNombrePuesto(data, ['CC Betania', 'Betania'], targetIso, franja, { soloCC: true });
-    const ccCerezo = buscarAsignadoPorNombrePuesto(data, ['CC El Cerezo', 'El Cerezo'], targetIso, franja, { soloCC: true });
-    const ccKimbaya = buscarAsignadoPorNombrePuesto(data, ['CC Kimbaya', 'Kimbaya'], targetIso, franja, { soloCC: true });
-    const ccSanMarino = buscarAsignadoPorNombrePuesto(data, ['CC San Marino', 'San Marino'], targetIso, franja, { soloCC: true });
-    const ccPradera = buscarAsignadoPorNombrePuesto(data, ['CC La Pradera', 'La Pradera'], targetIso, franja, { soloCC: true });
-    const ccBouquetera = buscarAsignadoPorNombrePuesto(data, ['CC Bouquetera', 'Bouquetera'], targetIso, franja, { soloCC: true });
+    // Plantilla específica para NEMOCÓN - SUESCA Y CC
+    if (zona === ZONA_NEMOCON) {
+      const p1 = buscarAsignadoPorNombrePuesto(data, zona, ['Portería #1', 'Porteria 1', 'Portería 1'], targetIso, franja, { excluirCC: true });
+      const p3 = buscarAsignadoPorNombrePuesto(data, zona, ['Portería #3', 'Porteria 3', 'Portería 3'], targetIso, franja, { excluirCC: true });
+      const astral = buscarAsignadoPorNombrePuesto(data, zona, ['Astral'], targetIso, franja, { excluirCC: true });
+      const staCatalina = buscarAsignadoPorNombrePuesto(data, zona, ['Santa Catalina'], targetIso, franja, { excluirCC: true });
 
-    const supervisor = buscarSupervisorNemocon(data, targetIso, franja);
+      const ccSantaMaria = buscarAsignadoPorNombrePuesto(data, zona, ['CC Santa María', 'CC Santa Maria', 'Santa María', 'Santa Maria'], targetIso, franja, { soloCC: true });
+      const ccBetania = buscarAsignadoPorNombrePuesto(data, zona, ['CC Betania', 'Betania'], targetIso, franja, { soloCC: true });
+      const ccCerezo = buscarAsignadoPorNombrePuesto(data, zona, ['CC El Cerezo', 'El Cerezo'], targetIso, franja, { soloCC: true });
+      const ccKimbaya = buscarAsignadoPorNombrePuesto(data, zona, ['CC Kimbaya', 'Kimbaya'], targetIso, franja, { soloCC: true });
+      const ccSanMarino = buscarAsignadoPorNombrePuesto(data, zona, ['CC San Marino', 'San Marino'], targetIso, franja, { soloCC: true });
+      const ccPradera = buscarAsignadoPorNombrePuesto(data, zona, ['CC La Pradera', 'La Pradera'], targetIso, franja, { soloCC: true });
+      const ccBouquetera = buscarAsignadoPorNombrePuesto(data, zona, ['CC Bouquetera', 'Bouquetera'], targetIso, franja, { soloCC: true });
+
+      return [
+        `*${ColombiaHolidays.formatDDMMYYYY(targetIso)}*`,
+        '',
+        saludo,
+        '',
+        '*✳️Santa María:*',
+        '',
+        `*Portería #️⃣1:* ${p1}.`,
+        '',
+        `*Portería  #️⃣3:* ${p3}.`,
+        '',
+        `*Astral:* ${astral}.`,
+        '',
+        `*Santa Catalina:* ${staCatalina}.`,
+        '',
+        '*✳️Centros de control*',
+        '',
+        `*Santa María:* ${ccSantaMaria}.`,
+        '',
+        `*Betania:* ${ccBetania}.`,
+        '',
+        `*El Cerezo:* ${ccCerezo}.`,
+        '',
+        `*Kimbaya:* ${ccKimbaya}.`,
+        '',
+        `*San Marino:* ${ccSanMarino}.`,
+        '',
+        `*La Pradera:* ${ccPradera}.`,
+        '',
+        `*Bouquetera:* ${ccBouquetera}.`,
+        '',
+        `*Supervisor:* ${supervisor}.`,
+      ].join('\n');
+    }
+
+    // Plantilla dinámica para otras zonas (SUBA, TABIO, etc.)
+    const puestosOperativos = data.puestos.filter(
+      (p) => p.zona === zona && !normTexto(p.nombre).includes('supervisor')
+    );
+
+    const lineasPuestos =
+      puestosOperativos.length === 0
+        ? ['Sin puestos registrados en esta zona.']
+        : puestosOperativos.map((p) => {
+            const cell = data.turnos?.[p.id]?.[targetIso]?.[franja];
+            const asignado = getNombreColaboradorEnCelda(data, cell);
+            return `*${formatNombrePropio(p.nombre)}:* ${asignado}.`;
+          });
 
     return [
       `*${ColombiaHolidays.formatDDMMYYYY(targetIso)}*`,
       '',
       saludo,
       '',
-      '*✳️Santa María:*',
+      `*✳️Zona ${formatNombrePropio(zona)}:*`,
       '',
-      `*Portería #️⃣1:* ${p1}.`,
-      '',
-      `*Portería  #️⃣3:* ${p3}.`,
-      '',
-      `*Astral:* ${astral}.`,
-      '',
-      `*Santa Catalina:* ${staCatalina}.`,
-      '',
-      '*✳️Centros de control*',
-      '',
-      `*Santa María:* ${ccSantaMaria}.`,
-      '',
-      `*Betania:* ${ccBetania}.`,
-      '',
-      `*El Cerezo:* ${ccCerezo}.`,
-      '',
-      `*Kimbaya:* ${ccKimbaya}.`,
-      '',
-      `*San Marino:* ${ccSanMarino}.`,
-      '',
-      `*La Pradera:* ${ccPradera}.`,
-      '',
-      `*Bouquetera:* ${ccBouquetera}.`,
-      '',
+      ...lineasPuestos.flatMap((line) => [line, '']),
       `*Supervisor:* ${supervisor}.`,
     ].join('\n');
+  }
+
+  function buildReporteCambioSupervisores(data, zona, refDateIso, relevoMode) {
+    const now = new Date();
+    const mins = now.getHours() * 60 + now.getMinutes();
+    const todayIso = getTodayLocalIso();
+    const targetIso = refDateIso || todayIso;
+
+    // Regla 2h antes: 04:00 a 15:59 -> relevo 05:30 | 16:00 a 03:59 -> relevo 17:30
+    const horaRelevo =
+      relevoMode === 'AUTO'
+        ? mins >= 240 && mins < 960
+          ? '05:30'
+          : '17:30'
+        : relevoMode;
+
+    let saliente = 'Sin asignar';
+    let entrante = 'Sin asignar';
+
+    if (horaRelevo === '05:30') {
+      const prevIso = ColombiaHolidays.addDaysIso(targetIso, -1);
+      saliente = buscarSupervisorPorZona(data, zona, prevIso, '18:00 - 06:00');
+      entrante = buscarSupervisorPorZona(data, zona, targetIso, '06:00 - 18:00');
+    } else {
+      saliente = buscarSupervisorPorZona(data, zona, targetIso, '06:00 - 18:00');
+      entrante = buscarSupervisorPorZona(data, zona, targetIso, '18:00 - 06:00');
+    }
+
+    const ubicacionTexto =
+      zona === ZONA_NEMOCON ? 'Finca Santa María' : `Zona ${formatNombrePropio(zona)}`;
+    const zonaActividadTexto =
+      zona === ZONA_NEMOCON ? 'Nemocón -  Suesca y CC' : formatNombrePropio(zona);
+
+    return [
+      `*${ColombiaHolidays.formatDDMMYYYY(targetIso)}*`,
+      '',
+      `*${horaRelevo}*`,
+      '',
+      `*Ubicación:* ${ubicacionTexto}`,
+      '',
+      '*Actividades realizadas:*',
+      `*Se realiza el respectivo cambio de turno de supervisores zona ${zonaActividadTexto}.*`,
+      '',
+      `*➡️SALIENTE:* ${saliente}`,
+      '',
+      `*⬅️ENTRANTE:* ${entrante}`,
+      '',
+      '*Enterado de consignas y novedades del servicio.*',
+    ].join('\n');
+  }
+
+  function renderReportesTab() {
+    const data = ViseStorage.loadData();
+    const zonaReporte =
+      currentSession && currentSession.rol === 'SUPERVISOR' ? currentSession.zona : activeZona;
+
+    const refInput = document.getElementById('rep-fecha-ref');
+    if (refInput && !refInput.value) {
+      refInput.value = getTodayLocalIso();
+    }
+    const refDateIso = refInput && refInput.value ? refInput.value : getTodayLocalIso();
+
+    // La tarjeta 2 (OMTS Siguiente Turno) solo aplica para NEMOCÓN - SUESCA Y CC
+    const cardOmt = document.getElementById('card-reporte-omt');
+    if (cardOmt) {
+      if (zonaReporte !== ZONA_NEMOCON) {
+        cardOmt.classList.add('hidden');
+      } else {
+        cardOmt.classList.remove('hidden');
+      }
+    }
+
+    const servicioJornada = document.getElementById('rep-servicio-jornada')?.value || 'AUTO';
+    const omtJornada = document.getElementById('rep-omt-jornada')?.value || 'AUTO';
+    const relevoMode = document.getElementById('rep-sup-relevo')?.value || 'AUTO';
+
+    const elServicio = document.getElementById('rep-text-servicio');
+    if (elServicio) {
+      elServicio.textContent = buildReportePersonalEnServicio(data, zonaReporte, refDateIso, servicioJornada);
+    }
+
+    const omtRes = buildReporteOMTSiguienteTurno(data, refDateIso, omtJornada);
+    const elOmt = document.getElementById('rep-text-omt');
+    if (elOmt) {
+      elOmt.textContent = omtRes.text;
+    }
+    const elOmtBadge = document.getElementById('rep-omt-status-badge');
+    if (elOmtBadge) {
+      elOmtBadge.textContent = omtRes.statusBadge;
+    }
+
+    const elSup = document.getElementById('rep-text-supervisores');
+    if (elSup) {
+      elSup.textContent = buildReporteCambioSupervisores(data, zonaReporte, refDateIso, relevoMode);
+    }
   }
 
   function buildReporteOMTSiguienteTurno(data, refDateIso, jornadaMode = 'AUTO') {
@@ -1344,13 +1483,13 @@ const ViseApp = (() => {
       ? '*Buenas tardes, reporto personal asignado en Centros de Control Sunshine Bouquet servicio nocturno.*'
       : '*Buenos días, reporto personal asignado en Centros de Control Sunshine Bouquet servicio diurno.*';
 
-    const ccSantaMaria = buscarAsignadoPorNombrePuesto(data, ['CC Santa María', 'CC Santa Maria', 'Santa María', 'Santa Maria'], targetIso, franja, { soloCC: true });
-    const ccBetania = buscarAsignadoPorNombrePuesto(data, ['CC Betania', 'Betania'], targetIso, franja, { soloCC: true });
-    const ccCerezo = buscarAsignadoPorNombrePuesto(data, ['CC El Cerezo', 'El Cerezo'], targetIso, franja, { soloCC: true });
-    const ccKimbaya = buscarAsignadoPorNombrePuesto(data, ['CC Kimbaya', 'Kimbaya'], targetIso, franja, { soloCC: true });
-    const ccSanMarino = buscarAsignadoPorNombrePuesto(data, ['CC San Marino', 'San Marino'], targetIso, franja, { soloCC: true });
-    const ccPradera = buscarAsignadoPorNombrePuesto(data, ['CC La Pradera', 'La Pradera'], targetIso, franja, { soloCC: true });
-    const ccBouquetera = buscarAsignadoPorNombrePuesto(data, ['CC Bouquetera', 'Bouquetera'], targetIso, franja, { soloCC: true });
+    const ccSantaMaria = buscarAsignadoPorNombrePuesto(data, ZONA_NEMOCON, ['CC Santa María', 'CC Santa Maria', 'Santa María', 'Santa Maria'], targetIso, franja, { soloCC: true });
+    const ccBetania = buscarAsignadoPorNombrePuesto(data, ZONA_NEMOCON, ['CC Betania', 'Betania'], targetIso, franja, { soloCC: true });
+    const ccCerezo = buscarAsignadoPorNombrePuesto(data, ZONA_NEMOCON, ['CC El Cerezo', 'El Cerezo'], targetIso, franja, { soloCC: true });
+    const ccKimbaya = buscarAsignadoPorNombrePuesto(data, ZONA_NEMOCON, ['CC Kimbaya', 'Kimbaya'], targetIso, franja, { soloCC: true });
+    const ccSanMarino = buscarAsignadoPorNombrePuesto(data, ZONA_NEMOCON, ['CC San Marino', 'San Marino'], targetIso, franja, { soloCC: true });
+    const ccPradera = buscarAsignadoPorNombrePuesto(data, ZONA_NEMOCON, ['CC La Pradera', 'La Pradera'], targetIso, franja, { soloCC: true });
+    const ccBouquetera = buscarAsignadoPorNombrePuesto(data, ZONA_NEMOCON, ['CC Bouquetera', 'Bouquetera'], targetIso, franja, { soloCC: true });
 
     const text = [
       `*${ColombiaHolidays.formatDDMMYYYY(targetIso)}*`,
@@ -1374,97 +1513,7 @@ const ViseApp = (() => {
 
     return { text, statusBadge };
   }
-
-  function buildReporteCambioSupervisores(data, refDateIso, relevoMode) {
-    const now = new Date();
-    const mins = now.getHours() * 60 + now.getMinutes();
-    const todayIso = getTodayLocalIso();
-    const targetIso = refDateIso || todayIso;
-
-    // Regla 2h antes: 04:00 a 15:59 -> relevo 05:30 | 16:00 a 03:59 -> relevo 17:30
-    const horaRelevo =
-      relevoMode === 'AUTO'
-        ? mins >= 240 && mins < 960
-          ? '05:30'
-          : '17:30'
-        : relevoMode;
-
-    let saliente = 'Sin asignar';
-    let entrante = 'Sin asignar';
-
-    if (horaRelevo === '05:30') {
-      const prevIso = ColombiaHolidays.addDaysIso(targetIso, -1);
-      saliente = buscarSupervisorNemocon(data, prevIso, '18:00 - 06:00');
-      entrante = buscarSupervisorNemocon(data, targetIso, '06:00 - 18:00');
-    } else {
-      saliente = buscarSupervisorNemocon(data, targetIso, '06:00 - 18:00');
-      entrante = buscarSupervisorNemocon(data, targetIso, '18:00 - 06:00');
-    }
-
-    return [
-      `*${ColombiaHolidays.formatDDMMYYYY(targetIso)}*`,
-      '',
-      `*${horaRelevo}*`,
-      '',
-      '*Ubicación:* Finca Santa María',
-      '',
-      '*Actividades realizadas:*',
-      '*Se realiza el respectivo cambio de turno de supervisores zona Nemocón -  Suesca y CC.*',
-      '',
-      `*➡️SALIENTE:* ${saliente}`,
-      '',
-      `*⬅️ENTRANTE:* ${entrante}`,
-      '',
-      '*Enterado de consignas y novedades del servicio.*',
-    ].join('\n');
-  }
-
-  function renderReportesTab() {
-    const data = ViseStorage.loadData();
-    const refInput = document.getElementById('rep-fecha-ref');
-    if (refInput && !refInput.value) {
-      refInput.value = getTodayLocalIso();
-    }
-    const refDateIso = refInput && refInput.value ? refInput.value : getTodayLocalIso();
-
-    const cardOmt = document.getElementById('card-reporte-omt');
-    if (cardOmt) {
-      if (
-        currentSession &&
-        currentSession.rol === 'SUPERVISOR' &&
-        currentSession.zona !== ZONA_NEMOCON
-      ) {
-        cardOmt.classList.add('hidden');
-      } else {
-        cardOmt.classList.remove('hidden');
-      }
-    }
-
-    const servicioJornada = document.getElementById('rep-servicio-jornada')?.value || 'AUTO';
-    const omtJornada = document.getElementById('rep-omt-jornada')?.value || 'AUTO';
-    const relevoMode = document.getElementById('rep-sup-relevo')?.value || 'AUTO';
-
-    const elServicio = document.getElementById('rep-text-servicio');
-    if (elServicio) {
-      elServicio.textContent = buildReportePersonalEnServicio(data, refDateIso, servicioJornada);
-    }
-
-    const omtRes = buildReporteOMTSiguienteTurno(data, refDateIso, omtJornada);
-    const elOmt = document.getElementById('rep-text-omt');
-    if (elOmt) {
-      elOmt.textContent = omtRes.text;
-    }
-    const elOmtBadge = document.getElementById('rep-omt-status-badge');
-    if (elOmtBadge) {
-      elOmtBadge.textContent = omtRes.statusBadge;
-    }
-
-    const elSup = document.getElementById('rep-text-supervisores');
-    if (elSup) {
-      elSup.textContent = buildReporteCambioSupervisores(data, refDateIso, relevoMode);
-    }
-  }
-
+ 
   // ==================== EVENTOS E INICIALIZACIÓN ====================
   function bindEvents() {
     document.getElementById('login-form').addEventListener('submit', (e) => {
