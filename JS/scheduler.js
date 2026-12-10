@@ -48,14 +48,12 @@ const ViseScheduler = (() => {
   function calcularContinuidadCicloAnterior(data, puestoId, year, month, quincena, ciclo) {
     const prev = getPreviousQuincenaInfo(year, month, quincena);
     const prevDates = ColombiaHolidays.getQuincenaDates(prev.year, prev.month, prev.quincena);
-    if (!prevDates || prevDates.length < 2) {
+    if (!prevDates || prevDates.length === 0) {
       return { found: false, offsets: {} };
     }
 
-    const lastIso = prevDates[prevDates.length - 1].iso;
-    const prevToLastIso = prevDates[prevDates.length - 2].iso;
     const puestoTurnos = data.turnos?.[puestoId];
-    if (!puestoTurnos || !puestoTurnos[lastIso]) {
+    if (!puestoTurnos) {
       return { found: false, offsets: {} };
     }
 
@@ -66,55 +64,75 @@ const ViseScheduler = (() => {
     const offsets = {};
     let matchedAny = false;
 
-    colabs.forEach((colab, idx) => {
-      const findFranjaOnDate = (iso) => {
-        const slots = puestoTurnos[iso];
-        if (!slots) return null;
-        for (const f of ViseStorage.STANDARD_FRANJAS) {
-          if (slots[f] && slots[f].cc === colab.cc) return f;
+    const findFranjaTitularOnDate = (iso, cc) => {
+      const slots = puestoTurnos[iso];
+      if (!slots) return null;
+      for (const f of ViseStorage.STANDARD_FRANJAS) {
+        const cell = slots[f];
+        if (cell && cell.cc === cc && cell.estado === 'TITULAR') {
+          return f;
         }
-        return null;
-      };
+      }
+      return null;
+    };
 
-      const fLast = findFranjaOnDate(lastIso);
-      const fPrev = findFranjaOnDate(prevToLastIso);
+    colabs.forEach((colab, idx) => {
+      let foundIdx = -1;
+      let lastFranja = null;
 
-      if (!fLast) {
+      for (let i = prevDates.length - 1; i >= 0; i--) {
+        const f = findFranjaTitularOnDate(prevDates[i].iso, colab.cc);
+        if (f) {
+          foundIdx = i;
+          lastFranja = f;
+          break;
+        }
+      }
+
+      if (foundIdx === -1 || !lastFranja) {
         offsets[colab.id] = ciclo === '2x2x2' ? (idx * 2) % 6 : (idx * 2) % 7;
         return;
       }
 
       matchedAny = true;
+      const daysToStartOfNewQuincena = prevDates.length - foundIdx;
+      const prevFranja =
+        foundIdx > 0 ? findFranjaTitularOnDate(prevDates[foundIdx - 1].iso, colab.cc) : null;
 
       if (ciclo === '2x2x2') {
-        if (fLast === '06:00 - 18:00') {
-          offsets[colab.id] = fPrev === '06:00 - 18:00' ? 2 : 1;
-        } else if (fLast === '18:00 - 06:00') {
-          offsets[colab.id] = fPrev === '18:00 - 06:00' ? 4 : 3;
-        } else {
-          offsets[colab.id] = fPrev === 'DESCANSO' ? 0 : 5;
-        }
+        const isSecondDay = prevFranja === lastFranja;
+        const posAtFound =
+          lastFranja === '06:00 - 18:00'
+            ? isSecondDay ? 1 : 0
+            : lastFranja === '18:00 - 06:00'
+            ? isSecondDay ? 3 : 2
+            : isSecondDay ? 5 : 4;
+
+        offsets[colab.id] = (posAtFound + daysToStartOfNewQuincena) % 6;
       } else {
         // Ciclo 5x2
-        if (fLast === 'DESCANSO') {
-          offsets[colab.id] = fPrev === 'DESCANSO' ? 0 : 6;
+        if (lastFranja === 'DESCANSO') {
+          const isSecondRest = prevFranja === 'DESCANSO';
+          const posAtFound = isSecondRest ? 6 : 5;
+          offsets[colab.id] = (posAtFound + daysToStartOfNewQuincena) % 7;
         } else {
-          let streak = 0;
-          for (let i = prevDates.length - 1; i >= 0; i--) {
-            if (findFranjaOnDate(prevDates[i].iso) === '06:00 - 18:00') {
+          let streak = 1;
+          for (let j = foundIdx - 1; j >= 0; j--) {
+            if (findFranjaTitularOnDate(prevDates[j].iso, colab.cc) === '06:00 - 18:00') {
               streak++;
             } else {
               break;
             }
           }
-          offsets[colab.id] = streak >= 5 ? 5 : streak;
+          const posAtFound = Math.min(streak - 1, 4);
+          offsets[colab.id] = (posAtFound + daysToStartOfNewQuincena) % 7;
         }
       }
     });
 
     return { found: matchedAny, offsets };
   }
-
+  
   /**
    * Genera la programación automática para puestos regulares (2x2x2 o 5x2).
    */
