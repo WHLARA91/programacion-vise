@@ -1667,27 +1667,18 @@ const ViseApp = (() => {
       const genYear = Number(document.getElementById('gen-year')?.value || currentYear);
       const genMonth = Number(document.getElementById('gen-month')?.value ?? currentMonth);
       const genQuincena = Number(document.getElementById('gen-quincena')?.value || currentQuincena);
-
       const modo = document.getElementById('gen-modo-ciclo').value;
-      const customStarts = {};
-      document.querySelectorAll('.gen-colab-start').forEach((sel) => {
-        customStarts[sel.dataset.cc] = Number(sel.value);
-      });
 
-      if (ViseScheduler.generarProgramacionPuesto) {
-        ViseScheduler.generarProgramacionPuesto({
-          puestoId,
-          year: genYear,
-          month: genMonth,
-          quincena: genQuincena,
-          modo,
-          customStarts,
-        });
-      } else {
+      try {
         const data = ViseStorage.loadData();
         const puesto = data.puestos.find((p) => p.id === puestoId);
         const startOffsetsMap = {};
+
         if (modo === 'MANUAL') {
+          const customStarts = {};
+          document.querySelectorAll('.gen-colab-start').forEach((sel) => {
+            customStarts[sel.dataset.cc] = Number(sel.value);
+          });
           data.colaboradores
             .filter((c) => c.puestoId === puestoId && c.estado === 'ACTIVO')
             .forEach((c) => {
@@ -1696,26 +1687,29 @@ const ViseApp = (() => {
               }
             });
         }
+
         ViseScheduler.generarProgramacionAutomatica(
           puestoId,
           genYear,
           genMonth,
           genQuincena,
           puesto ? puesto.tipo : '2x2x2',
-          startOffsetsMap
+          startOffsetsMap,
+          modo === 'CONTINUAR'
         );
+
+        currentYear = genYear;
+        currentMonth = genMonth;
+        currentQuincena = genQuincena;
+        document.getElementById('filter-year').value = String(currentYear);
+        document.getElementById('filter-month').value = String(currentMonth);
+        document.getElementById('filter-quincena').value = String(currentQuincena);
+
+        refreshAllViews();
+        alert('Programación generada exitosamente.');
+      } catch (err) {
+        alert(err.message);
       }
-
-      // Sincronizar el tablero principal con la quincena recién generada
-      currentYear = genYear;
-      currentMonth = genMonth;
-      currentQuincena = genQuincena;
-      document.getElementById('filter-year').value = String(currentYear);
-      document.getElementById('filter-month').value = String(currentMonth);
-      document.getElementById('filter-quincena').value = String(currentQuincena);
-
-      refreshAllViews();
-      alert('Programación generada exitosamente.');
     });
     document.getElementById('edit-shift-estado').addEventListener('change', () => {
       syncShiftModalFields();
