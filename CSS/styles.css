@@ -1131,3 +1131,21 @@ input, select {
     justify-content: center;
   }
 }
+/* Colores exclusivos para puestos tipo BACKUP (armónicos con la paleta corporativa) */
+.color-amber {
+  background-color: #fef3c7 !important;
+  color: #78350f !important;
+  border-color: #f59e0b !important;
+}
+
+.color-teal {
+  background-color: #ccfbf1 !important;
+  color: #134e4a !important;
+  border-color: #14b8a6 !important;
+}
+
+.color-indigo {
+  background-color: #e0e7ff !important;
+  color: #1e1b4b !important;
+  border-color: #6366f1 !important;
+}
