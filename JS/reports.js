@@ -82,12 +82,17 @@ const ViseReports = (() => {
   function getColorHex(colorName) {
     if (colorName === 'cian') return '67E8F9';
     if (colorName === 'fucsia') return 'F0ABFC';
+    if (colorName === 'amber') return 'FDE68A';
+    if (colorName === 'teal') return '99F6E4';
+    if (colorName === 'indigo') return 'C7D2FE';
     return '9CA3AF';
   }
 
   function getConsolidadosQuincena(data, dates, zonaFilter = null) {
     const adicionales = [];
     const noPrestados = [];
+    const startIso = dates[0].iso;
+    const endIso = dates[dates.length - 1].iso;
 
     data.puestos
       .filter((p) => !zonaFilter || p.zona === zonaFilter)
@@ -100,7 +105,10 @@ const ViseReports = (() => {
             if (cell.estado === 'ADICIONAL') {
               const colab = data.colaboradores.find((c) => c.cc === cell.cc);
               adicionales.push({
+                id: null,
+                esManual: false,
                 fecha: dObj.formatted,
+                fechaIso: dObj.iso,
                 puesto: puesto.nombre,
                 franja: cell.horarioCustom ? `${franja} (${cell.horarioCustom})` : franja,
                 cc: cell.cc,
@@ -122,6 +130,29 @@ const ViseReports = (() => {
         });
       });
 
+    // Incluir adicionales manuales (otras zonas o contratos) registrados en la quincena
+    const manuales = Array.isArray(data.adicionalesManuales) ? data.adicionalesManuales : [];
+    manuales.forEach((m) => {
+      if (
+        m.fecha >= startIso &&
+        m.fecha <= endIso &&
+        (!zonaFilter || m.zona === zonaFilter || m.zona === 'TODAS')
+      ) {
+        adicionales.push({
+          id: m.id,
+          esManual: true,
+          fecha: ColombiaHolidays.formatDDMMYYYY(m.fecha),
+          fechaIso: m.fecha,
+          puesto: `${m.puesto} (MANUAL)`,
+          franja: m.franja,
+          cc: m.cc,
+          nombre: m.nombre,
+          nota: m.nota || 'Adicional manual',
+        });
+      }
+    });
+
+    adicionales.sort((a, b) => a.fechaIso.localeCompare(b.fechaIso));
     return { adicionales, noPrestados };
   }
 
@@ -154,7 +185,12 @@ const ViseReports = (() => {
     const tituloQuincena = `PROGRAMACION ${quincena === 1 ? 'PRIMERA' : 'SEGUNDA'} QUINCENA DE ${MONTH_NAMES[month]} ${year}`;
 
     puestosZona.forEach((puesto) => {
+      const esBackup = puesto.tipo === 'BACKUP';
       const esNoConv = ViseScheduler.isNoConvencional(puesto.tipo);
+      const franjasPuesto = esBackup
+        ? ViseStorage.BACKUP_FRANJAS
+        : ViseStorage.STANDARD_FRANJAS;
+
       const colabsPuesto = ViseStorage.sortColaboradoresByColor(
         data.colaboradores.filter((c) => {
           if (c.puestoId !== puesto.id) return false;
@@ -176,7 +212,9 @@ const ViseReports = (() => {
 
       // Banner 2: Esquema del puesto combinado (C..Q)
       const rBanner2 = rowsProg.length;
-      const esquemaText = esNoConv
+      const esquemaText = esBackup
+        ? 'PUESTO BACKUP (APOYO Y COBERTURA DE NOVEDADES)'
+        : esNoConv
         ? `PROGRAMACION NO CONVENCIONAL (${puesto.tipo === 'NO_CONVENCIONAL_12H' ? '12H' : 'HORARIO VARIABLE'})`
         : `24H ${puesto.tipo}`;
       rowsProg.push(
@@ -225,7 +263,7 @@ const ViseReports = (() => {
       rowsProg.push(rowColabs);
       rowHeightsProg[rColabs] = { hpt: 24 };
 
-      // Fila 4 del puesto: CODIGO en Col B + Días de la semana (negro carbón, fuente blanca bold o roja bold si es domingo/festivo)
+      // Fila 4 del puesto: CODIGO en Col B + Días de la semana
       const rDays = rowsProg.length;
       const rowDays = makeBlankRow(totalCols);
       rowDays[COL_OFFSET] = makeStyledCell(`CODIGO: ${puesto.codigo}`, 'F1F5F9', '000000', true, 'center', true);
@@ -242,7 +280,7 @@ const ViseReports = (() => {
       rowsProg.push(rowDays);
       rowHeightsProg[rDays] = { hpt: 20 };
 
-      // Fila 5 del puesto: HORARIO en Col B + Fechas DD/MM/YYYY (negro carbón, fuente blanca bold o roja bold si es domingo/festivo)
+      // Fila 5 del puesto: HORARIO en Col B + Fechas DD/MM/YYYY
       const rDates = rowsProg.length;
       const rowDates = makeBlankRow(totalCols);
       rowDates[COL_OFFSET] = makeStyledCell('HORARIO', 'F1F5F9', '000000', true, 'center', true);
@@ -259,8 +297,14 @@ const ViseReports = (() => {
       rowsProg.push(rowDates);
       rowHeightsProg[rDates] = { hpt: 20 };
 
-      // Filas 6, 7, 8: Malla de 3 franjas horarias
-      ViseStorage.STANDARD_FRANJAS.forEach((franja) => {
+      // Novedades del puesto en la quincena (para detectar si hay Inducción)
+      const novedadesPuesto = data.novedades.filter(
+        (n) => n.puestoId === puesto.id && n.fechaInicio <= endIso && n.fechaFin >= startIso
+      );
+      const novedadesInduccionPuesto = novedadesPuesto.filter((n) => n.tipo === 'Inducción');
+
+      // Malla de franjas horarias (incluye OTRO para BACKUP e INDUCCIÓN debajo de DESCANSO si aplica)
+      franjasPuesto.forEach((franja) => {
         const rShift = rowsProg.length;
         const rowShift = makeBlankRow(totalCols);
         rowShift[COL_OFFSET] = makeStyledCell(franja, 'F1F5F9', '000000', true, 'center', true);
@@ -270,7 +314,7 @@ const ViseReports = (() => {
           const targetCol = firstDayCol + idx;
 
           if (!cell || cell.estado === 'VACIO') {
-            if (esNoConv || franja === 'DESCANSO') {
+            if (esNoConv || esBackup || franja === 'DESCANSO' || franja === 'OTRO') {
               rowShift[targetCol] = makeStyledCell('', 'FFFFFF', '000000', false, 'center', true);
             } else {
               rowShift[targetCol] = makeStyledCell('VACÍO', 'FFF1F2', 'BE123C', true, 'center', true);
@@ -282,14 +326,53 @@ const ViseReports = (() => {
             rowShift[targetCol] = makeStyledCell('NO PRESTADO', 'DC2626', 'FFFFFF', true, 'center', true);
           } else if (cell.estado === 'ADICIONAL') {
             rowShift[targetCol] = makeStyledCell(`${cell.cc}`, 'BBF7D0', '14532D', true, 'center', true);
+          } else if (cell.estado === 'BACKUP') {
+            const bg = getColorHex(cell.color || 'amber');
+            rowShift[targetCol] = makeStyledCell(`BACKUP\n${cell.cc}`, bg, '000000', true, 'center', true);
           } else {
             const bg = getColorHex(cell.color);
-            const text = cell.horarioCustom ? `${cell.cc}\n(${cell.horarioCustom})` : cell.cc;
-            rowShift[targetCol] = makeStyledCell(text, bg, '000000', true, 'center', true);
+            if (esBackup) {
+              const pLabel = cell.puestoCubiertoNombre || cell.nota || 'ASIGNADO';
+              const text =
+                franja === 'OTRO' && cell.horarioCustom ? `${pLabel}\n(${cell.horarioCustom})` : pLabel;
+              rowShift[targetCol] = makeStyledCell(text, bg, '000000', true, 'center', true);
+            } else {
+              const text = cell.horarioCustom ? `${cell.cc}\n(${cell.horarioCustom})` : cell.cc;
+              rowShift[targetCol] = makeStyledCell(text, bg, '000000', true, 'center', true);
+            }
           }
         });
         rowsProg.push(rowShift);
         rowHeightsProg[rShift] = { hpt: 22 };
+
+        // Si es DESCANSO y existen novedades de Inducción en este puesto, renderizar fila INDUCCIÓN debajo
+        if (franja === 'DESCANSO' && novedadesInduccionPuesto.length > 0) {
+          const rInd = rowsProg.length;
+          const rowInd = makeBlankRow(totalCols);
+          rowInd[COL_OFFSET] = makeStyledCell('INDUCCIÓN', 'E0F2FE', '0369A1', true, 'center', true);
+
+          dates.forEach((dObj, idx) => {
+            const targetCol = firstDayCol + idx;
+            const novInd = novedadesInduccionPuesto.find(
+              (n) => dObj.iso >= n.fechaInicio && dObj.iso <= n.fechaFin
+            );
+            if (!novInd) {
+              rowInd[targetCol] = makeStyledCell('', 'FFFFFF', '000000', false, 'center', true);
+            } else {
+              const bg = getColorHex(novInd.color);
+              rowInd[targetCol] = makeStyledCell(
+                `${novInd.cc}\n(${novInd.turno})`,
+                bg,
+                '000000',
+                true,
+                'center',
+                true
+              );
+            }
+          });
+          rowsProg.push(rowInd);
+          rowHeightsProg[rInd] = { hpt: 24 };
+        }
       });
 
       // Fila separadora
@@ -298,9 +381,6 @@ const ViseReports = (() => {
       rowHeightsProg[rSep] = { hpt: 12 };
 
       // ==================== SUBTABLAS INFERIORES EN PARALELO (IZQ: NOVEDADES | DER: COBERTURAS) ====================
-      // Subtabla 1: Cols B..H (índices 1..7) | Separador: Col I (índice 8) | Subtabla 2: Cols J..P (índices 9..15)
-
-      // 1. Fila de títulos de ambas subtablas
       const rSubTitle = rowsProg.length;
       const rowSubTitle = makeBlankRow(totalCols);
       for (let c = sub1Start; c <= sub1End; c++) {
@@ -328,11 +408,9 @@ const ViseReports = (() => {
       mergesProg.push({ s: { r: rSubTitle, c: sub2Start }, e: { r: rSubTitle, c: sub2End } });
       rowHeightsProg[rSubTitle] = { hpt: 20 };
 
-      // 2. Fila de encabezados de columnas de ambas subtablas
       const rSubHead = rowsProg.length;
       const rowSubHead = makeBlankRow(totalCols);
 
-      // Encabezados Subtabla 1 (Izquierda)
       rowSubHead[sub1Start] = makeStyledCell('FECHA', 'FEF08A', '000000', true, 'center', true);
       rowSubHead[sub1Start + 1] = makeStyledCell('TURNO', 'FEF08A', '000000', true, 'center', true);
       rowSubHead[sub1Start + 2] = makeStyledCell('CEDULA', 'FEF08A', '000000', true, 'center', true);
@@ -341,7 +419,6 @@ const ViseReports = (() => {
       rowSubHead[sub1Start + 5] = makeStyledCell('NOVEDAD', 'FEF08A', '000000', true, 'center', true);
       rowSubHead[sub1Start + 6] = makeStyledCell('', 'FEF08A', '000000', true, 'center', true);
 
-      // Encabezados Subtabla 2 (Derecha, dejando Columna I libre)
       rowSubHead[sub2Start] = makeStyledCell('FECHA', 'DCFCE7', '14532D', true, 'center', true);
       rowSubHead[sub2Start + 1] = makeStyledCell('TURNO', 'DCFCE7', '14532D', true, 'center', true);
       rowSubHead[sub2Start + 2] = makeStyledCell('CEDULA', 'DCFCE7', '14532D', true, 'center', true);
@@ -356,11 +433,6 @@ const ViseReports = (() => {
       mergesProg.push({ s: { r: rSubHead, c: sub2Start + 3 }, e: { r: rSubHead, c: sub2Start + 4 } });
       mergesProg.push({ s: { r: rSubHead, c: sub2Start + 5 }, e: { r: rSubHead, c: sub2Start + 6 } });
       rowHeightsProg[rSubHead] = { hpt: 20 };
-
-      // 3. Recolectar registros de Novedades y Coberturas
-      const novedadesPuesto = data.novedades.filter(
-        (n) => n.puestoId === puesto.id && n.fechaInicio <= endIso && n.fechaFin >= startIso
-      );
 
       const coberturas = [];
       dates.forEach((dObj) => {
@@ -386,11 +458,20 @@ const ViseReports = (() => {
               nota: cell.nota || 'Cobertura Turno Adicional',
               bg: 'BBF7D0',
             });
+          } else if (cell.estado === 'BACKUP') {
+            const colabBak = data.colaboradores.find((c) => c.cc === cell.cc);
+            coberturas.push({
+              fecha: dObj.formatted,
+              franja: cell.horarioCustom ? `${franja} (${cell.horarioCustom})` : franja,
+              cc: cell.cc,
+              nombre: colabBak ? colabBak.nombre : 'BACKUP',
+              nota: cell.nota || 'Cobertura Backup',
+              bg: getColorHex(cell.color || 'amber'),
+            });
           }
         });
       });
 
-      // 4. Renderizar filas de datos en paralelo según la tabla que tenga más registros
       const totalSubRows = Math.max(
         Math.max(novedadesPuesto.length, 1),
         Math.max(coberturas.length, 1)
@@ -400,7 +481,7 @@ const ViseReports = (() => {
         const rData = rowsProg.length;
         const rowData = makeBlankRow(totalCols);
 
-        // --- Lado Izquierdo: Subtabla 1 (Novedades) ---
+        // --- Lado Izquierdo: Subtabla 1 (Novedades, incluye Ingreso a la operación e Inducción) ---
         if (novedadesPuesto.length === 0 && i === 0) {
           for (let c = sub1Start; c <= sub1End; c++) {
             rowData[c] = makeStyledCell(
@@ -488,7 +569,7 @@ const ViseReports = (() => {
     // Fila 1 vacía superior
     rowsCons.push(makeBlankRow(7));
 
-    // Bloque Adicionales (Columnas B..G)
+    // Bloque Adicionales (Columnas B..G, incluye adicionales manuales)
     const rAdicBanner = rowsCons.length;
     rowsCons.push(
       buildMergedRow(7, 1, 6, 'CONSOLIDADO DE SERVICIOS ADICIONALES', '15803D', 'FFFFFF', true, 'left', false)
@@ -523,7 +604,6 @@ const ViseReports = (() => {
 
     rowsCons.push(makeBlankRow(7));
 
-    // Bloque No Prestados (Columnas B..G)
     // Bloque No Prestados (Columnas B..E)
     const rNoPrestBanner = rowsCons.length;
     rowsCons.push(
@@ -598,11 +678,14 @@ const ViseReports = (() => {
       );
       if (nov) {
         items.push({
-          texto: `NOVEDAD: ${nov.tipo}`,
+          texto:
+            nov.tipo === 'Inducción'
+              ? `INDUCCIÓN (${nov.turno})`
+              : `NOVEDAD: ${nov.tipo}`,
           puesto: '',
-          cssClass: 'cal-turno-novedad',
-          excelBg: 'FECACA',
-          excelFont: '991B1B',
+          cssClass: nov.tipo === 'Inducción' ? 'cal-turno-diurno' : 'cal-turno-novedad',
+          excelBg: nov.tipo === 'Inducción' ? 'E0F2FE' : 'FECACA',
+          excelFont: nov.tipo === 'Inducción' ? '0369A1' : '991B1B',
         });
       }
 
@@ -615,20 +698,35 @@ const ViseReports = (() => {
           const matchesDisponible = cell.estado === 'DISPONIBLE' && cell.dispCC === cc;
           if (!matchesTitularOrAdicional && !matchesDisponible) return;
 
+          // Evitar duplicar evento si es el puesto BACKUP y ya está registrado en el puesto cubierto
+          if (puesto.tipo === 'BACKUP' && cell.puestoCubiertoId) return;
+
           const horarioLabel = cell.horarioCustom ? cell.horarioCustom : franja;
+          const puestoDestinoLabel =
+            puesto.tipo === 'BACKUP' && cell.puestoCubiertoNombre
+              ? cell.puestoCubiertoNombre
+              : puesto.nombre;
 
           if (cell.estado === 'ADICIONAL') {
             items.push({
               texto: `ADICIONAL (${horarioLabel})`,
-              puesto: puesto.nombre,
+              puesto: puestoDestinoLabel,
               cssClass: 'cal-turno-adicional',
               excelBg: 'BBF7D0',
               excelFont: '14532D',
             });
+          } else if (cell.estado === 'BACKUP') {
+            items.push({
+              texto: `BACKUP (${horarioLabel})`,
+              puesto: puestoDestinoLabel,
+              cssClass: 'cal-turno-diurno',
+              excelBg: 'FDE68A',
+              excelFont: '78350F',
+            });
           } else if (matchesDisponible) {
             items.push({
               texto: `DISPONIBLE (${horarioLabel})`,
-              puesto: puesto.nombre,
+              puesto: puestoDestinoLabel,
               cssClass: 'cal-turno-diurno',
               excelBg: 'FEF08A',
               excelFont: '0F172A',
@@ -636,7 +734,7 @@ const ViseReports = (() => {
           } else if (cell.estado === 'NO_PRESTADO') {
             items.push({
               texto: `NO PRESTADO (${horarioLabel})`,
-              puesto: puesto.nombre,
+              puesto: puestoDestinoLabel,
               cssClass: 'cal-turno-novedad',
               excelBg: 'FECACA',
               excelFont: '991B1B',
@@ -644,7 +742,7 @@ const ViseReports = (() => {
           } else if (franja === 'DESCANSO') {
             items.push({
               texto: 'DESCANSO',
-              puesto: puesto.nombre,
+              puesto: puestoDestinoLabel,
               cssClass: 'cal-turno-descanso',
               excelBg: 'FFFFFF',
               excelFont: '0F172A',
@@ -652,7 +750,7 @@ const ViseReports = (() => {
           } else if (franja === '18:00 - 06:00') {
             items.push({
               texto: `NOCTURNO (${horarioLabel})`,
-              puesto: puesto.nombre,
+              puesto: puestoDestinoLabel,
               cssClass: 'cal-turno-nocturno',
               excelBg: 'CBD5E1',
               excelFont: '0F172A',
@@ -660,7 +758,7 @@ const ViseReports = (() => {
           } else {
             items.push({
               texto: `DIURNO (${horarioLabel})`,
-              puesto: puesto.nombre,
+              puesto: puestoDestinoLabel,
               cssClass: 'cal-turno-diurno',
               excelBg: 'FEF08A',
               excelFont: '0F172A',
@@ -668,6 +766,20 @@ const ViseReports = (() => {
           }
         });
       });
+
+      // Incluir adicionales manuales en el calendario individual del colaborador
+      const manuales = Array.isArray(data.adicionalesManuales) ? data.adicionalesManuales : [];
+      manuales
+        .filter((m) => m.cc === cc && m.fecha === dObj.iso)
+        .forEach((m) => {
+          items.push({
+            texto: `ADICIONAL MANUAL (${m.franja})`,
+            puesto: m.puesto,
+            cssClass: 'cal-turno-adicional',
+            excelBg: 'BBF7D0',
+            excelFont: '14532D',
+          });
+        });
 
       eventosPorFecha[dObj.iso] = items;
     });
