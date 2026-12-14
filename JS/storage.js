@@ -6,7 +6,6 @@ const ViseStorage = (() => {
   const STORAGE_KEY = 'vise_programacion_operativa_db_v3';
   const SESSION_KEY = 'vise_programacion_session_v1';
 
-  // Completa apiKey, messagingSenderId y appId desde Firebase Console -> Configuración del proyecto
   const FIREBASE_CONFIG = {
     apiKey: 'AIzaSyAByEI8z4ZLvCQNG-Ykzdl4W1dSRNB2MTw',
     authDomain: 'web-programacion-vise.firebaseapp.com',
@@ -19,7 +18,9 @@ const ViseStorage = (() => {
 
   const ZONAS = ['SUBA', 'TABIO', 'NEMOCÓN - SUESCA Y CC'];
   const STANDARD_FRANJAS = ['06:00 - 18:00', '18:00 - 06:00', 'DESCANSO'];
-  const COLOR_ORDER = { gris: 1, fucsia: 2, cian: 3 };
+  const BACKUP_FRANJAS = ['06:00 - 18:00', '18:00 - 06:00', 'DESCANSO', 'OTRO'];
+  const BACKUP_COLORS = ['amber', 'teal', 'indigo'];
+  const COLOR_ORDER = { gris: 1, fucsia: 2, cian: 3, amber: 4, teal: 5, indigo: 6 };
 
   const USERS_CATALOG = [
     {
@@ -66,18 +67,19 @@ const ViseStorage = (() => {
 
   function getDefaultData() {
     return {
-      schemaVersion: '3.2',
+      schemaVersion: '3.3',
       puestos: [],
       colaboradores: [],
       turnos: {},
       novedades: [],
+      adicionalesManuales: [],
     };
   }
 
   function normalizeData(raw) {
     if (!raw || typeof raw !== 'object') return getDefaultData();
     return {
-      schemaVersion: raw.schemaVersion || '3.2',
+      schemaVersion: raw.schemaVersion || '3.3',
       puestos: Array.isArray(raw.puestos)
         ? raw.puestos.filter(Boolean)
         : Object.values(raw.puestos || {}),
@@ -88,6 +90,9 @@ const ViseStorage = (() => {
       novedades: Array.isArray(raw.novedades)
         ? raw.novedades.filter(Boolean)
         : Object.values(raw.novedades || {}),
+      adicionalesManuales: Array.isArray(raw.adicionalesManuales)
+        ? raw.adicionalesManuales.filter(Boolean)
+        : Object.values(raw.adicionalesManuales || {}),
     };
   }
 
@@ -211,6 +216,8 @@ const ViseStorage = (() => {
     if (!ZONAS.includes(cleanZona)) throw new Error('Zona operativa no válida.');
     if (!cleanCodigo || !cleanNombre) throw new Error('Código y nombre del puesto son obligatorios.');
 
+    const franjasPuesto = tipo === 'BACKUP' ? [...BACKUP_FRANJAS] : [...STANDARD_FRANJAS];
+
     if (id) {
       const idx = data.puestos.findIndex((p) => p.id === id);
       if (idx === -1) throw new Error('Puesto no encontrado.');
@@ -220,7 +227,7 @@ const ViseStorage = (() => {
         codigo: cleanCodigo,
         nombre: cleanNombre,
         tipo,
-        franjas: [...STANDARD_FRANJAS],
+        franjas: franjasPuesto,
       };
     } else {
       const newPuesto = {
@@ -229,7 +236,7 @@ const ViseStorage = (() => {
         codigo: cleanCodigo,
         nombre: cleanNombre,
         tipo,
-        franjas: [...STANDARD_FRANJAS],
+        franjas: franjasPuesto,
       };
       data.puestos.push(newPuesto);
     }
@@ -246,18 +253,23 @@ const ViseStorage = (() => {
     return data;
   }
 
-  // CRUD COLABORADORES
-  function addColaborador({ cc, nombre, cargo, puestoId, color, fechaIngreso }) {
+  // CRUD COLABORADORES (Soporta creación y edición si recibe id)
+  function addColaborador({ id, cc, nombre, cargo, puestoId, color, fechaIngreso }) {
     const data = loadData();
     const cleanCC = (cc || '').trim();
-    const cleanNombre = (nombre || '').trim();
+    const cleanNombre = (nombre || '').trim().toUpperCase();
 
     if (!cleanCC || !cleanNombre || !puestoId) {
       throw new Error('Cédula, nombre y puesto son obligatorios.');
     }
 
+    const puesto = data.puestos.find((p) => p.id === puestoId);
+    if (!puesto) {
+      throw new Error('Debe seleccionar un puesto válido.');
+    }
+
     const duplicadoActivo = data.colaboradores.find(
-      (c) => c.cc === cleanCC && c.estado === 'ACTIVO'
+      (c) => c.cc === cleanCC && c.estado === 'ACTIVO' && c.id !== id
     );
     if (duplicadoActivo) {
       const p = data.puestos.find((x) => x.id === duplicadoActivo.puestoId);
@@ -266,19 +278,79 @@ const ViseStorage = (() => {
       );
     }
 
-    const nuevo = {
-      id: 'col-' + Date.now(),
-      cc: cleanCC,
-      nombre: cleanNombre,
-      cargo: cargo || 'Vigilante',
-      puestoId,
-      color: color || 'gris',
-      estado: 'ACTIVO',
-      fechaIngreso: fechaIngreso || '',
-      fechaRetiro: '',
-    };
+    // Validaciones exclusivas para puestos BACKUP
+    if (puesto.tipo === 'BACKUP') {
+      const existingBackupColab = data.colaboradores.find(
+        (c) => c.puestoId === puesto.id && c.estado === 'ACTIVO' && c.id !== id
+      );
+      if (existingBackupColab) {
+        throw new Error(
+          `El puesto BACKUP "${puesto.nombre}" solo permite 1 colaborador asignado (${existingBackupColab.nombre}).`
+        );
+      }
+      if (!BACKUP_COLORS.includes(color)) {
+        throw new Error(
+          'Para puestos BACKUP seleccione uno de los 3 colores exclusivos (Ámbar, Verde Azulado o Índigo).'
+        );
+      }
+    } else {
+      const colorConflict = data.colaboradores.find(
+        (c) =>
+          c.puestoId === puestoId &&
+          c.color === color &&
+          c.estado === 'ACTIVO' &&
+          c.id !== id
+      );
+      if (colorConflict) {
+        throw new Error(
+          `El color "${(color || '').toUpperCase()}" ya está asignado a ${colorConflict.nombre} en este puesto.`
+        );
+      }
+    }
 
-    data.colaboradores.push(nuevo);
+    if (id) {
+      const idx = data.colaboradores.findIndex((c) => c.id === id);
+      if (idx === -1) throw new Error('Colaborador no encontrado para edición.');
+      const oldCC = data.colaboradores[idx].cc;
+      data.colaboradores[idx] = {
+        ...data.colaboradores[idx],
+        cc: cleanCC,
+        nombre: cleanNombre,
+        cargo: cargo || 'Vigilante',
+        puestoId,
+        color: color || (puesto.tipo === 'BACKUP' ? 'amber' : 'gris'),
+        fechaIngreso: fechaIngreso || data.colaboradores[idx].fechaIngreso || '',
+      };
+
+      // Sincronizar color/CC en la malla del puesto si se editó el colaborador
+      const puestoTurnos = data.turnos[puestoId];
+      if (puestoTurnos) {
+        Object.values(puestoTurnos).forEach((daySlots) => {
+          Object.values(daySlots).forEach((cell) => {
+            if (cell && (cell.cc === oldCC || cell.cc === cleanCC)) {
+              cell.cc = cleanCC;
+              if (cell.estado === 'TITULAR' || cell.estado === 'BACKUP') {
+                cell.color = data.colaboradores[idx].color;
+              }
+            }
+          });
+        });
+      }
+    } else {
+      const nuevo = {
+        id: 'col-' + Date.now(),
+        cc: cleanCC,
+        nombre: cleanNombre,
+        cargo: cargo || 'Vigilante',
+        puestoId,
+        color: color || (puesto.tipo === 'BACKUP' ? 'amber' : 'gris'),
+        estado: 'ACTIVO',
+        fechaIngreso: fechaIngreso || '',
+        fechaRetiro: '',
+      };
+      data.colaboradores.push(nuevo);
+    }
+
     saveData(data);
     return data;
   }
@@ -343,7 +415,9 @@ const ViseStorage = (() => {
       return Object.keys(data.turnos || {}).some((pId) => {
         const c = data.turnos[pId]?.[iso]?.[f];
         if (!c) return false;
-        if (c.estado === 'TITULAR' || c.estado === 'ADICIONAL') return c.cc === cc;
+        if (c.estado === 'TITULAR' || c.estado === 'ADICIONAL' || c.estado === 'BACKUP') {
+          return c.cc === cc;
+        }
         if (c.estado === 'DISPONIBLE') return c.dispCC === cc;
         return false;
       });
@@ -377,10 +451,16 @@ const ViseStorage = (() => {
     dispNombre,
     horarioCustom,
     nota,
+    backupPuestoId,
+    backupPuestoNombre,
+    backupMotivo,
   }) {
     const data = loadData();
     if (!data.turnos[puestoId]) data.turnos[puestoId] = {};
     if (!data.turnos[puestoId][dateIso]) data.turnos[puestoId][dateIso] = {};
+
+    const puestoActual = data.puestos.find((p) => p.id === puestoId);
+    const esPuestoBackup = puestoActual && puestoActual.tipo === 'BACKUP';
 
     if (estado === 'VACIO') {
       data.turnos[puestoId][dateIso][franja] = { estado: 'VACIO' };
@@ -390,7 +470,7 @@ const ViseStorage = (() => {
         estado: 'NO_PRESTADO',
         cc: prev.cc || cc || '',
         nota: nota || 'Servicio no prestado',
-        horarioCustom: horarioCustom || '',
+        horarioCustom: franja === 'OTRO' ? horarioCustom || '' : horarioCustom || '',
       };
     } else if (estado === 'DISPONIBLE') {
       data.turnos[puestoId][dateIso][franja] = {
@@ -400,6 +480,34 @@ const ViseStorage = (() => {
         nota: nota || 'Cubierto por disponible',
         horarioCustom: horarioCustom || '',
       };
+    } else if (estado === 'BACKUP') {
+      // Asignación de un colaborador BACKUP cubriendo novedad en un puesto regular o no convencional
+      const colabBackup = data.colaboradores.find((c) => c.cc === (cc || '').trim());
+      data.turnos[puestoId][dateIso][franja] = {
+        estado: 'BACKUP',
+        cc: (cc || '').trim(),
+        color: colabBackup ? colabBackup.color : 'amber',
+        nota: nota || 'Cubierto por Backup',
+        horarioCustom: horarioCustom || '',
+      };
+
+      // Sincronizar automáticamente en la malla del puesto BACKUP del colaborador
+      if (colabBackup && colabBackup.puestoId) {
+        const bPuestoId = colabBackup.puestoId;
+        if (!data.turnos[bPuestoId]) data.turnos[bPuestoId] = {};
+        if (!data.turnos[bPuestoId][dateIso]) data.turnos[bPuestoId][dateIso] = {};
+        const franjaDestino = BACKUP_FRANJAS.includes(franja) ? franja : 'OTRO';
+        data.turnos[bPuestoId][dateIso][franjaDestino] = {
+          estado: 'TITULAR',
+          cc: colabBackup.cc,
+          color: colabBackup.color,
+          puestoCubiertoId: puestoId,
+          puestoCubiertoNombre: puestoActual ? puestoActual.nombre : puestoId,
+          motivoBackup: backupMotivo || nota || 'Cobertura en puesto',
+          horarioCustom: franjaDestino === 'OTRO' ? horarioCustom || '' : '',
+          nota: nota || '',
+        };
+      }
     } else if (estado === 'ADICIONAL') {
       data.turnos[puestoId][dateIso][franja] = {
         estado: 'ADICIONAL',
@@ -411,12 +519,19 @@ const ViseStorage = (() => {
         limpiarDescansoPorAdicional(data, cc.trim(), dateIso);
       }
     } else {
-      const colab = data.colaboradores.find((c) => c.cc === cc);
+      // TITULAR (incluye registro directo desde la plantilla del puesto BACKUP)
+      const colab = esPuestoBackup
+        ? data.colaboradores.find((c) => c.puestoId === puestoId && c.estado === 'ACTIVO')
+        : data.colaboradores.find((c) => c.cc === cc);
+
       data.turnos[puestoId][dateIso][franja] = {
         estado: 'TITULAR',
-        cc: (cc || '').trim(),
+        cc: colab ? colab.cc : (cc || '').trim(),
         color: colab ? colab.color : 'gris',
-        horarioCustom: horarioCustom || '',
+        puestoCubiertoId: esPuestoBackup ? backupPuestoId || '' : '',
+        puestoCubiertoNombre: esPuestoBackup ? (backupPuestoNombre || '').trim() : '',
+        motivoBackup: esPuestoBackup ? backupMotivo || '' : '',
+        horarioCustom: !esPuestoBackup || franja === 'OTRO' ? horarioCustom || '' : '',
         nota: nota || '',
       };
     }
@@ -427,11 +542,15 @@ const ViseStorage = (() => {
 
   function applyNovedadToTurnos(data, nov) {
     let cur = nov.fechaInicio;
-    let turnoDetectado = nov.turno && nov.turno !== 'AUTO' ? nov.turno : null;
+    let turnoDetectado =
+      nov.turno && nov.turno !== 'AUTO' && nov.turno !== 'MANUAL' ? nov.turno : null;
+
+    // Para "Ingreso a la operación" e "Inducción" no se vacían turnos existentes
+    const noVaciarTurnos = nov.tipo === 'Ingreso a la operación' || nov.tipo === 'Inducción';
 
     while (cur <= nov.fechaFin) {
       const daySlots = data.turnos?.[nov.puestoId]?.[cur];
-      if (daySlots) {
+      if (daySlots && !noVaciarTurnos) {
         const franjasALimpiar =
           nov.turno && nov.turno !== 'AUTO' && nov.turno !== 'Según malla'
             ? [nov.turno]
@@ -448,10 +567,18 @@ const ViseStorage = (() => {
       cur = ColombiaHolidays.addDaysIso(cur, 1);
     }
 
-    nov.turno = turnoDetectado || 'Según malla';
+    if (nov.tipo === 'Inducción') {
+      nov.turno = nov.turno && nov.turno !== 'AUTO' ? nov.turno : '06:00 - 18:00';
+    } else if (nov.tipo === 'Ingreso a la operación') {
+      nov.turno = nov.turno && nov.turno !== 'AUTO' ? nov.turno : 'Ingreso Operación';
+    } else {
+      nov.turno = turnoDetectado || 'Según malla';
+    }
   }
 
   function revertNovedadFromTurnos(data, nov) {
+    if (nov.tipo === 'Ingreso a la operación' || nov.tipo === 'Inducción') return;
+
     let cur = nov.fechaInicio;
     while (cur <= nov.fechaFin) {
       const daySlots = data.turnos?.[nov.puestoId]?.[cur];
@@ -478,8 +605,9 @@ const ViseStorage = (() => {
 
   function registrarNovedad({ cc, tipo, turnoManual, fechaInicio, fechaFin, observacion }) {
     const data = loadData();
-    const colab = data.colaboradores.find((c) => c.cc === cc && c.estado === 'ACTIVO')
-      || data.colaboradores.find((c) => c.cc === cc);
+    const colab =
+      data.colaboradores.find((c) => c.cc === cc && c.estado === 'ACTIVO') ||
+      data.colaboradores.find((c) => c.cc === cc);
 
     if (!colab) throw new Error('Colaborador no encontrado.');
     if (!tipo || !fechaInicio || !fechaFin) {
@@ -573,6 +701,43 @@ const ViseStorage = (() => {
     return data;
   }
 
+  // ADICIONALES MANUALES (OTRAS ZONAS / CONTRATOS)
+  function addManualAdicional({ fecha, cc, puestoNombre, franja, horarioCustom, nota }) {
+    const data = loadData();
+    if (!Array.isArray(data.adicionalesManuales)) data.adicionalesManuales = [];
+    const colab = data.colaboradores.find((c) => c.cc === (cc || '').trim());
+    if (!colab) throw new Error('Debe seleccionar un colaborador válido.');
+    if (!fecha || !puestoNombre) {
+      throw new Error('Fecha y nombre del puesto/contrato son obligatorios.');
+    }
+
+    const puestoOrigen = data.puestos.find((p) => p.id === colab.puestoId);
+    const franjaFinal =
+      franja === 'MANUAL' && horarioCustom ? horarioCustom.trim() : franja;
+
+    data.adicionalesManuales.unshift({
+      id: 'adic-man-' + Date.now(),
+      fecha,
+      zona: puestoOrigen ? puestoOrigen.zona : 'TODAS',
+      puesto: puestoNombre.trim().toUpperCase(),
+      franja: franjaFinal,
+      cc: colab.cc,
+      nombre: colab.nombre,
+      nota: (nota || 'Adicional manual otra zona / contrato').trim(),
+    });
+
+    saveData(data);
+    return data;
+  }
+
+  function deleteManualAdicional(id) {
+    const data = loadData();
+    if (!Array.isArray(data.adicionalesManuales)) return data;
+    data.adicionalesManuales = data.adicionalesManuales.filter((a) => a.id !== id);
+    saveData(data);
+    return data;
+  }
+
   function exportBackupJSON() {
     const data = loadData();
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -595,11 +760,14 @@ const ViseStorage = (() => {
             throw new Error('El archivo JSON no tiene una estructura válida de VISE.');
           }
           saveData({
-            schemaVersion: parsed.schemaVersion || '3.2',
+            schemaVersion: parsed.schemaVersion || '3.3',
             puestos: parsed.puestos,
             colaboradores: parsed.colaboradores,
             turnos: parsed.turnos || {},
             novedades: Array.isArray(parsed.novedades) ? parsed.novedades : [],
+            adicionalesManuales: Array.isArray(parsed.adicionalesManuales)
+              ? parsed.adicionalesManuales
+              : [],
           });
           resolve(loadData());
         } catch (err) {
@@ -614,6 +782,8 @@ const ViseStorage = (() => {
   return {
     ZONAS,
     STANDARD_FRANJAS,
+    BACKUP_FRANJAS,
+    BACKUP_COLORS,
     initRealtimeSync,
     loadData,
     saveData,
@@ -633,6 +803,8 @@ const ViseStorage = (() => {
     registrarNovedad,
     editarNovedad,
     deleteNovedad,
+    addManualAdicional,
+    deleteManualAdicional,
     exportBackupJSON,
     importBackupJSON,
   };
