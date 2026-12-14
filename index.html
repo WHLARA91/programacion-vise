@@ -189,6 +189,9 @@
           <div class="card section-block">
             <div class="section-header header-green">
               <h2><i class="fa-solid fa-circle-plus"></i> Consolidado de Servicios Adicionales</h2>
+              <button type="button" id="btn-open-manual-adicional" class="btn btn-primary btn-sm">
+               <i class="fa-solid fa-plus"></i> Agregar Adicional Manual (Otra Zona / Contrato)
+              </button>
             </div>
             <div class="table-responsive">
               <table class="data-table">
@@ -260,6 +263,7 @@
                   <option value="5x2">5x2 </option>
                   <option value="NO_CONVENCIONAL_12H">Programación No Convencional (12 Horas)</option>
                   <option value="NO_CONVENCIONAL_VARIABLE">Programación No Convencional (Diferente a 12 Horas)</option>
+                  <option value="BACKUP">Backup (1 Colaborador · Apoyo CC )</option>
                 </select>
               </div>
               <div class="form-actions">
@@ -427,7 +431,8 @@
             </div>
           </div>
         </div>
-      </section>
+      </section>
+
 
       <!-- ==================== TAB 4: REGISTRO Y EDICIÓN DE NOVEDADES ==================== -->
       <section id="tab-novedades" class="tab-panel">
@@ -454,16 +459,30 @@
                 <option value="Licencia luto">Licencia luto</option>
                 <option value="Licencia maternidad y/o paternidad">Licencia maternidad y/o paternidad</option>
                 <option value="Incapacidad">Incapacidad</option>
+                <option value="Ingreso a la operación">Ingreso a la operación</option>
+                <option value="Inducción">Inducción</option>
               </select>
             </div>
             <div class="form-group">
-              <label for="nov-turno">Turno Afectado</label>
-              <select id="nov-turno">
-                <option value="AUTO">Automático (Detectar de la programación del puesto)</option>
-                <option value="06:00 - 18:00">Diurno (06:00 - 18:00)</option>
-                <option value="18:00 - 06:00">Nocturno (18:00 - 06:00)</option>
-              </select>
+            <label for="nov-turno">Turno Afectado / Horario Inducción</label>
+            <select id="nov-turno">
+              <option value="AUTO">Automático (Detectar de la programación del puesto)</option>
+              <option value="06:00 - 18:00">Diurno (06:00 - 18:00)</option>
+              <option value="18:00 - 06:00">Nocturno (18:00 - 06:00)</option>
+              <option value="MANUAL">Turno Manual (Elegir ingreso y salida)</option>
+            </select>
+          </div>
+          
+          <div id="group-nov-horario-manual" class="form-group hidden" style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <div>
+              <label for="nov-hora-inicio">Hora Ingreso *</label>
+              <input type="time" id="nov-hora-inicio" value="08:00" />
             </div>
+            <div>
+              <label for="nov-hora-fin">Hora Salida *</label>
+              <input type="time" id="nov-hora-fin" value="17:00" />
+            </div>
+          </div>
             <div class="form-group">
               <label for="nov-fecha-inicio">Fecha Inicio *</label>
               <input type="date" id="nov-fecha-inicio" required />
@@ -489,6 +508,42 @@
             <h2><i class="fa-solid fa-list-check"></i> Historial de Novedades Registradas (Editar / Borrar)</h2>
           </div>
           <div class="table-responsive">
+            <div class="filters-bar" style="margin-bottom: 12px; padding: 10px;">
+          <div class="filters-left">
+            <div class="filter-item">
+              <label for="hist-nov-year">Año:</label>
+              <select id="hist-nov-year"></select>
+            </div>
+            <div class="filter-item">
+              <label for="hist-nov-month">Mes:</label>
+              <select id="hist-nov-month">
+                <option value="0">Enero</option>
+                <option value="1">Febrero</option>
+                <option value="2">Marzo</option>
+                <option value="3">Abril</option>
+                <option value="4">Mayo</option>
+                <option value="5">Junio</option>
+                <option value="6">Julio</option>
+                <option value="7">Agosto</option>
+                <option value="8">Septiembre</option>
+                <option value="9">Octubre</option>
+                <option value="10">Noviembre</option>
+                <option value="11">Diciembre</option>
+              </select>
+            </div>
+            <div class="filter-item">
+              <label for="hist-nov-quincena">Quincena:</label>
+              <select id="hist-nov-quincena">
+                <option value="1">1ra Quincena (01 al 15)</option>
+                <option value="2">2da Quincena (16 al fin de mes)</option>
+                <option value="TODAS">Todas las quincenas del mes</option>
+              </select>
+            </div>
+            <button type="button" id="btn-hist-nov-actual" class="btn btn-secondary btn-sm">
+              <i class="fa-solid fa-calendar-day"></i> Quincena Actual
+            </button>
+          </div>
+        </div>
             <table class="data-table">
               <thead>
                 <tr>
@@ -660,7 +715,37 @@
       </div>
       <form id="form-edit-shift" class="modal-body">
         <p id="modal-shift-info" class="modal-subtitle"></p>
-
+      <!-- Campos cuando se edita la celda de un puesto BACKUP -->
+    <div id="group-edit-backup-destino" class="hidden">
+      <div class="form-group">
+        <label for="edit-backup-puesto-sel">Puesto donde laboró *</label>
+        <select id="edit-backup-puesto-sel">
+          <option value="">-- Seleccione puesto de la zona --</option>
+          <option value="MANUAL">-- Ingreso manual (Otra zona / contrato) --</option>
+        </select>
+      </div>
+      <div id="group-edit-backup-puesto-manual" class="form-group hidden">
+        <label for="edit-backup-puesto-manual">Nombre del Puesto / Contrato Manual *</label>
+        <input type="text" id="edit-backup-puesto-manual" placeholder="Ej: APOYO CONTRATO EXTERNO / ZONA NORTE" />
+      </div>
+      <div class="form-group">
+        <label for="edit-backup-motivo">Motivo / Tipo de Novedad Cubierta</label>
+        <select id="edit-backup-motivo">
+          <option value="Cobertura operativa">Cobertura operativa</option>
+          <option value="Incapacidad">Incapacidad</option>
+          <option value="Vacaciones">Vacaciones</option>
+          <option value="Inducción">Inducción</option>
+          <option value="Ingreso a la operación">Ingreso a la operación</option>
+          <option value="Permiso remunerado">Permiso remunerado</option>
+          <option value="Permiso no remunerado">Permiso no remunerado</option>
+          <option value="Licencia luto">Licencia luto</option>
+          <option value="Licencia maternidad y/o paternidad">Licencia maternidad y/o paternidad</option>
+          <option value="Ausencia">Ausencia</option>
+          <option value="Sanción">Sanción</option>
+          <option value="Retiro">Retiro</option>
+        </select>
+      </div>
+    </div>
         <div class="form-group">
           <label for="edit-shift-estado">Tipo de Asignación *</label>
           <select id="edit-shift-estado" required>
@@ -778,6 +863,50 @@
       </form>
     </div>
   </div>
+
+  <!-- MODAL: AGREGAR TURNO ADICIONAL MANUAL (OTRAS ZONAS / CONTRATOS) -->
+<div id="modal-manual-adicional" class="modal-overlay hidden">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3><i class="fa-solid fa-plus-circle"></i> Registrar Adicional Manual (Otra Zona / Contrato)</h3>
+      <button type="button" id="btn-close-manual-adicional" class="btn-close">&times;</button>
+    </div>
+    <form id="form-manual-adicional" class="modal-body">
+      <div class="form-group">
+        <label for="man-adic-fecha">Fecha del Servicio *</label>
+        <input type="date" id="man-adic-fecha" required />
+      </div>
+      <div class="form-group">
+        <label for="man-adic-colab">Colaborador *</label>
+        <select id="man-adic-colab" required></select>
+      </div>
+      <div class="form-group">
+        <label for="man-adic-puesto">Puesto / Contrato / Zona donde realizó el adicional *</label>
+        <input type="text" id="man-adic-puesto" placeholder="Ej: APOYO SUPERVISIÓN ZONA CHÍA - CONTRATO X" required />
+      </div>
+      <div class="form-group">
+        <label for="man-adic-franja">Horario / Turno *</label>
+        <select id="man-adic-franja" required>
+          <option value="06:00 - 18:00">06:00 - 18:00 (Diurno)</option>
+          <option value="18:00 - 06:00">18:00 - 06:00 (Nocturno)</option>
+          <option value="MANUAL">Otro horario (Especificar)</option>
+        </select>
+      </div>
+      <div id="group-man-adic-horario" class="form-group hidden">
+        <label for="man-adic-horario-custom">Horario específico *</label>
+        <input type="text" id="man-adic-horario-custom" placeholder="Ej: 08:00 - 16:00" />
+      </div>
+      <div class="form-group">
+        <label for="man-adic-nota">Observación / Motivo</label>
+        <input type="text" id="man-adic-nota" placeholder="Ej: Apoyo operativo autorizado por coordinación" />
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="btn-cancel-manual-adicional" class="btn btn-secondary">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Guardar Adicional</button>
+      </div>
+    </form>
+  </div>
+</div>
   <!-- Firebase Realtime Database (SDK Compat) -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
