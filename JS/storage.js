@@ -67,7 +67,7 @@ const ViseStorage = (() => {
 
   function getDefaultData() {
     return {
-      schemaVersion: '3.3',
+      schemaVersion: '3.4',
       puestos: [],
       colaboradores: [],
       turnos: {},
@@ -79,7 +79,7 @@ const ViseStorage = (() => {
   function normalizeData(raw) {
     if (!raw || typeof raw !== 'object') return getDefaultData();
     return {
-      schemaVersion: raw.schemaVersion || '3.3',
+      schemaVersion: raw.schemaVersion || '3.4',
       puestos: Array.isArray(raw.puestos)
         ? raw.puestos.filter(Boolean)
         : Object.values(raw.puestos || {}),
@@ -119,12 +119,7 @@ const ViseStorage = (() => {
 
       dbRef.on('value', (snapshot) => {
         const remoteVal = snapshot.val();
-        const hasRemoteRecords =
-          remoteVal &&
-          ((remoteVal.puestos && Object.keys(remoteVal.puestos).length > 0) ||
-            (remoteVal.colaboradores && Object.keys(remoteVal.colaboradores).length > 0));
-
-        if (hasRemoteRecords) {
+        if (remoteVal !== null && typeof remoteVal === 'object') {
           const normalized = normalizeData(remoteVal);
           isApplyingRemoteUpdate = true;
           localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
@@ -312,6 +307,8 @@ const ViseStorage = (() => {
       const idx = data.colaboradores.findIndex((c) => c.id === id);
       if (idx === -1) throw new Error('Colaborador no encontrado para edición.');
       const oldCC = data.colaboradores[idx].cc;
+      const oldPuestoId = data.colaboradores[idx].puestoId;
+
       data.colaboradores[idx] = {
         ...data.colaboradores[idx],
         cc: cleanCC,
@@ -322,7 +319,19 @@ const ViseStorage = (() => {
         fechaIngreso: fechaIngreso || data.colaboradores[idx].fechaIngreso || '',
       };
 
-      // Sincronizar color/CC en la malla del puesto si se editó el colaborador
+      // Si cambió de puesto, limpiar celdas del puesto anterior donde figuraba como TITULAR
+      if (oldPuestoId && oldPuestoId !== puestoId && data.turnos[oldPuestoId]) {
+        Object.values(data.turnos[oldPuestoId]).forEach((daySlots) => {
+          Object.keys(daySlots).forEach((franja) => {
+            const cell = daySlots[franja];
+            if (cell && cell.cc === oldCC && cell.estado === 'TITULAR') {
+              daySlots[franja] = { estado: 'VACIO' };
+            }
+          });
+        });
+      }
+
+      // Sincronizar color/CC en la malla del puesto actual
       const puestoTurnos = data.turnos[puestoId];
       if (puestoTurnos) {
         Object.values(puestoTurnos).forEach((daySlots) => {
@@ -357,6 +366,31 @@ const ViseStorage = (() => {
 
   function deleteColaborador(id) {
     const data = loadData();
+    const target = data.colaboradores.find((c) => c.id === id);
+
+    if (target) {
+      // Limpiar referencias huérfanas en mallas de turnos (solo si no existe otro activo con misma CC)
+      const tieneOtroActivo = data.colaboradores.some(
+        (c) => c.id !== id && c.cc === target.cc && c.estado === 'ACTIVO'
+      );
+      if (!tieneOtroActivo) {
+        Object.keys(data.turnos || {}).forEach((pId) => {
+          Object.values(data.turnos[pId] || {}).forEach((daySlots) => {
+            Object.keys(daySlots || {}).forEach((franja) => {
+              const cell = daySlots[franja];
+              if (!cell) return;
+              if (
+                cell.cc === target.cc &&
+                (cell.estado === 'TITULAR' || cell.estado === 'BACKUP' || cell.estado === 'ADICIONAL')
+              ) {
+                daySlots[franja] = { estado: 'VACIO' };
+              }
+            });
+          });
+        });
+      }
+    }
+
     data.colaboradores = data.colaboradores.filter((c) => c.id !== id);
     saveData(data);
     return data;
@@ -470,7 +504,7 @@ const ViseStorage = (() => {
         estado: 'NO_PRESTADO',
         cc: prev.cc || cc || '',
         nota: nota || 'Servicio no prestado',
-        horarioCustom: franja === 'OTRO' ? horarioCustom || '' : horarioCustom || '',
+        horarioCustom: horarioCustom || '',
       };
     } else if (estado === 'DISPONIBLE') {
       data.turnos[puestoId][dateIso][franja] = {
@@ -481,7 +515,6 @@ const ViseStorage = (() => {
         horarioCustom: horarioCustom || '',
       };
     } else if (estado === 'BACKUP') {
-      // Asignación de un colaborador BACKUP cubriendo novedad en un puesto regular o no convencional
       const colabBackup = data.colaboradores.find((c) => c.cc === (cc || '').trim());
       data.turnos[puestoId][dateIso][franja] = {
         estado: 'BACKUP',
@@ -560,11 +593,13 @@ const ViseStorage = (() => {
           const cell = daySlots[f];
           if (cell && cell.cc === nov.cc) {
             if (!turnoDetectado) turnoDetectado = f;
-            daySlots[f] = { estado: 'VACIO' };
+            daySlots[f] = { estado: 'VACIO', vacatedByNovedadId: nov.id };
           }
         });
       }
-      cur = ColombiaHolidays.addDaysIso(cur, 1);
+      const next = ColombiaHolidays.addDaysIso(cur, 1);
+      if (!next || next <= cur) break;
+      cur = next;
     }
 
     if (nov.tipo === 'Inducción') {
@@ -590,6 +625,7 @@ const ViseStorage = (() => {
 
         franjasARevisar.forEach((f) => {
           const cell = daySlots[f];
+          // Solo restaura si la celda sigue vacía (no pisa coberturas de Backup, Disponible o Adicional)
           if (cell && cell.estado === 'VACIO') {
             daySlots[f] = {
               estado: 'TITULAR',
@@ -599,7 +635,9 @@ const ViseStorage = (() => {
           }
         });
       }
-      cur = ColombiaHolidays.addDaysIso(cur, 1);
+      const next = ColombiaHolidays.addDaysIso(cur, 1);
+      if (!next || next <= cur) break;
+      cur = next;
     }
   }
 
@@ -760,7 +798,7 @@ const ViseStorage = (() => {
             throw new Error('El archivo JSON no tiene una estructura válida de VISE.');
           }
           saveData({
-            schemaVersion: parsed.schemaVersion || '3.3',
+            schemaVersion: parsed.schemaVersion || '3.4',
             puestos: parsed.puestos,
             colaboradores: parsed.colaboradores,
             turnos: parsed.turnos || {},
