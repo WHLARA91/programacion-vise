@@ -255,7 +255,7 @@ const ViseApp = (() => {
 
           const chipsHtml =
             colabsPuesto.length === 0
-              ? `<span style="font-size:0.8rem; color:#334155;">Sin titulares fijos asignados</span>`
+              ? `<span style="font-size:0.8rem; color:#334155;">Sin titulares asignados</span>`
               : colabsPuesto
                   .map(
                     (c) => `
@@ -325,7 +325,7 @@ const ViseApp = (() => {
 
                   if (esBackup) {
                     // En puestos BACKUP se muestra el PUESTO donde laboró (no la CC)
-                    const pLabel = cell.puestoCubiertoNombre || cell.nota || 'ASIGNADO';
+                    const pLabel = cell.puestoCubiertoNombre || cell.nota || 'DESCANSO';
                     if (franja === 'OTRO' && cell.horarioCustom) {
                       cellLabel = `<strong>${pLabel}</strong><br><small>${cell.horarioCustom}</small>`;
                     } else {
@@ -553,7 +553,7 @@ const ViseApp = (() => {
 
     document.querySelectorAll('.btn-del-manual-adic').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (!confirm('¿Eliminar este turno adicional manual?')) return;
+        if (!confirm('¿Eliminar este turno adicional?')) return;
         ViseStorage.deleteManualAdicional(btn.dataset.id);
         refreshAllViews();
       });
@@ -2012,7 +2012,7 @@ const ViseApp = (() => {
     document.getElementById('man-adic-franja')?.addEventListener('change', (e) => {
       document
         .getElementById('group-man-adic-horario')
-        ?.classList.toggle('hidden', e.target.value !== 'MANUAL');
+        ?.classList.toggle('hidden', e.target.value !== '');
     });
 
     document.getElementById('form-manual-adicional')?.addEventListener('submit', (e) => {
