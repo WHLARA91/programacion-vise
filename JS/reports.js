@@ -773,7 +773,7 @@ const ViseReports = (() => {
         .filter((m) => m.cc === cc && m.fecha === dObj.iso)
         .forEach((m) => {
           items.push({
-            texto: `ADICIONAL MANUAL (${m.franja})`,
+            texto: `ADICIONAL (${m.franja})`,
             puesto: m.puesto,
             cssClass: 'cal-turno-adicional',
             excelBg: 'BBF7D0',
