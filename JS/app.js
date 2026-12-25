@@ -111,6 +111,13 @@ const ViseApp = (() => {
     if (qSel) qSel.value = histNovQuincena;
   }
 
+  function handleAuthLost() {
+    currentSession = null;
+    highlightedCC = null;
+    document.getElementById('app-container')?.classList.add('hidden');
+    document.getElementById('login-screen')?.classList.remove('hidden');
+  }
+
   function applySessionUI(session) {
     currentSession = session;
     document.getElementById('login-screen').classList.add('hidden');
@@ -1607,32 +1614,31 @@ const ViseApp = (() => {
 
   // ==================== EVENTOS E INICIALIZACIÓN ====================
   function bindEvents() {
-    document.getElementById('login-form').addEventListener('submit', (e) => {
+    document.getElementById('login-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const errBox = document.getElementById('login-error');
+      const submitBtn =
+        document.getElementById('btn-login-submit') ||
+        e.target.querySelector('button[type="submit"]');
       errBox.classList.add('hidden');
+      if (submitBtn) submitBtn.disabled = true;
+
       try {
-        const session = ViseStorage.login(
-          document.getElementById('login-user').value,
-          document.getElementById('login-pass').value
-        );
+        const emailVal = document.getElementById('login-user').value;
+        const passVal = document.getElementById('login-pass').value;
+        const session = await ViseStorage.login(emailVal, passVal);
+        document.getElementById('login-pass').value = '';
         applySessionUI(session);
       } catch (err) {
         errBox.textContent = err.message;
         errBox.classList.remove('hidden');
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
       }
     });
 
-    document.querySelectorAll('.btn-quick').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.getElementById('login-user').value = btn.dataset.u;
-        document.getElementById('login-pass').value = btn.dataset.p;
-        document.getElementById('login-form').dispatchEvent(new Event('submit'));
-      });
-    });
-
-    document.getElementById('btn-logout').addEventListener('click', () => {
-      ViseStorage.logout();
+    document.getElementById('btn-logout')?.addEventListener('click', async () => {
+      await ViseStorage.logout();
       location.reload();
     });
 
@@ -2107,19 +2113,37 @@ const ViseApp = (() => {
     if (existingSession) {
       applySessionUI(existingSession);
     }
+
+    // Sincronización en tiempo real entre dispositivos (Firebase Auth + Realtime DB)
+    if (typeof ViseStorage.initRealtimeSync === 'function') {
+      ViseStorage.initRealtimeSync(
+        () => {
+          if (!currentSession || !ViseStorage.getSession()) return;
+          const modalsOpen = [
+            'modal-edit-shift',
+            'modal-edit-novedad',
+            'modal-manual-adicional',
+          ].some((id) => {
+            const el = document.getElementById(id);
+            return el && !el.classList.contains('hidden');
+          });
+          if (modalsOpen) return;
+
+          const activeTab = document.querySelector('.tab-panel.active')?.id;
+          if (activeTab === 'tab-reportes') {
+            renderReportesTab();
+          } else if (activeTab === 'tab-individual') {
+            renderIndividualTab();
+          } else {
+            renderDashboard();
+          }
+        },
+        handleAuthLost
+      );
+    }
   }
 
   return { init };
 })();
 
 document.addEventListener('DOMContentLoaded', ViseApp.init);
-
-// Sincronización en tiempo real entre dispositivos (Firebase)
-if (typeof ViseStorage.initRealtimeSync === 'function') {
-  ViseStorage.initRealtimeSync(() => {
-    if (typeof ViseStorage.getSession === 'function' && !ViseStorage.getSession()) return;
-    const modalEl = document.getElementById('modal-edit-shift');
-    if (modalEl && !modalEl.classList.contains('hidden')) return;
-    if (typeof renderDashboard === 'function') renderDashboard();
-  });
-}
