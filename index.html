@@ -31,20 +31,34 @@
         <p>Sistema de Programación Operativa contrato Sunshine Bouquet</p>
       </div>
 
-      <form id="login-form" class="login-form">
-        <div class="form-group">
-          <label for="login-user"><i class="fa-solid fa-user"></i> Usuario</label>
-          <input type="text" id="login-user" placeholder="ingrese su usuario" required />
-        </div>
-        <div class="form-group">
-          <label for="login-pass"><i class="fa-solid fa-lock"></i> Contraseña</label>
-          <input type="password" id="login-pass" placeholder="Ingrese su contraseña" required />
-        </div>
-        <div id="login-error" class="login-error hidden"></div>
-        <button type="submit" class="btn btn-primary btn-block">
-          <i class="fa-solid fa-right-to-bracket"></i> Ingresar al Sistema
-        </button>
-      </form>
+      <form id="login-form" class="login-form" autocomplete="off">
+    <div class="form-group">
+      <label for="login-user"><i class="fa-solid fa-envelope"></i> Correo electrónico</label>
+      <input
+        type="email"
+        id="login-user"
+        name="vise_email_field"
+        placeholder="correo@ejemplo.com"
+        autocomplete="off"
+        required
+      />
+    </div>
+    <div class="form-group">
+      <label for="login-pass"><i class="fa-solid fa-lock"></i> Contraseña</label>
+      <input
+        type="password"
+        id="login-pass"
+        name="vise_pass_field"
+        placeholder="Ingrese su contraseña"
+        autocomplete="new-password"
+        required
+      />
+    </div>
+    <div id="login-error" class="login-error hidden"></div>
+    <button type="submit" id="btn-login-submit" class="btn btn-primary btn-block">
+      <i class="fa-solid fa-right-to-bracket"></i> Ingresar al Sistema
+    </button>
+  </form>
       <footer class="auth-footer">
   <span>&copy; 2026. Todos los derechos reservados.</span>
   <span>Desarrollado por <strong>Wilson Herrera Lara</strong> &bull; Ing. de Software &mdash; UCompensar</span>
@@ -908,14 +922,15 @@
     </form>
   </div>
 </div>
-  <!-- Firebase Realtime Database (SDK Compat) -->
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<!-- Firebase SDK Compat (App + Auth + Realtime Database) -->
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 
-  <script src="JS/holidays.js"></script>
-  <script src="JS/storage.js"></script>
-  <script src="JS/scheduler.js"></script>
-  <script src="JS/reports.js"></script>
-  <script src="JS/app.js"></script>
+<script src="JS/holidays.js"></script>
+<script src="JS/storage.js"></script>
+<script src="JS/scheduler.js"></script>
+<script src="JS/reports.js"></script>
+<script src="JS/app.js"></script>
 </body>
 </html>
