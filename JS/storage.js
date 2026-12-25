@@ -1,6 +1,6 @@
 /**
  * Capa de Almacenamiento en Tiempo Real (Firebase Realtime Database + Caché Local),
- * Autenticación RBAC, Reglas Anti-Cruce y Gestión de Novedades
+ * Autenticación Firebase Auth + RBAC, Reglas Anti-Cruce y Gestión de Novedades
  */
 const ViseStorage = (() => {
   const STORAGE_KEY = 'vise_programacion_operativa_db_v3';
@@ -22,47 +22,29 @@ const ViseStorage = (() => {
   const BACKUP_COLORS = ['amber', 'teal', 'indigo'];
   const COLOR_ORDER = { gris: 1, fucsia: 2, cian: 3, amber: 4, teal: 5, indigo: 6 };
 
-  const USERS_CATALOG = [
-    {
-      username: 'coord.general',
-      password: 'vise2026',
-      nombre: 'Coordinación Operativa Central',
-      rol: 'COORDINADOR',
-      zona: 'TODAS',
-    },
-    {
-      username: 'sup.suba',
-      password: 'suba2026',
-      nombre: 'Supervisor Zona Suba',
-      rol: 'SUPERVISOR',
-      zona: 'SUBA',
-    },
-    {
-      username: 'sup.tabio',
-      password: 'tabio2026',
-      nombre: 'Supervisor Zona Tabio',
-      rol: 'SUPERVISOR',
-      zona: 'TABIO',
-    },
-    {
-      username: 'sup.nemocon',
-      password: 'nemocon2026',
-      nombre: 'Supervisor Zona Nemocón - Suesca y CC',
-      rol: 'SUPERVISOR',
-      zona: 'NEMOCÓN - SUESCA Y CC',
-    },
-  ];
-
   let dbRef = null;
+  let authUnsubscribe = null;
+  let onDataUpdatedRef = null;
   let isApplyingRemoteUpdate = false;
+  let isSigningIn = false;
 
   function isFirebaseConfigured() {
     return (
       typeof firebase !== 'undefined' &&
+      typeof firebase.auth === 'function' &&
+      typeof firebase.database === 'function' &&
       FIREBASE_CONFIG.databaseURL &&
       FIREBASE_CONFIG.apiKey &&
       !FIREBASE_CONFIG.apiKey.includes('PEGA_AQUI')
     );
+  }
+
+  function ensureFirebaseApp() {
+    if (!isFirebaseConfigured()) return false;
+    if (!firebase.apps.length) {
+      firebase.initializeApp(FIREBASE_CONFIG);
+    }
+    return true;
   }
 
   function getDefaultData() {
@@ -96,36 +78,28 @@ const ViseStorage = (() => {
     };
   }
 
-  function pushToCloud(data) {
-    if (!dbRef || isApplyingRemoteUpdate) return;
-    const cleanPayload = JSON.parse(JSON.stringify(normalizeData(data)));
-    cleanPayload.lastUpdated = new Date().toISOString();
-    dbRef.set(cleanPayload).catch((err) => {
-      console.error('Error sincronizando con Firebase:', err);
-    });
+  function detachRealtimeListener() {
+    if (dbRef) {
+      dbRef.off();
+      dbRef = null;
+    }
   }
 
-  function initRealtimeSync(onDataUpdatedCallback) {
-    if (!isFirebaseConfigured()) {
-      console.warn('Firebase aún no configurado en FIREBASE_CONFIG. Operando solo en localStorage.');
-      return;
-    }
+  function attachRealtimeListener() {
+    if (dbRef || !ensureFirebaseApp() || !firebase.auth().currentUser) return;
 
-    try {
-      if (!firebase.apps.length) {
-        firebase.initializeApp(FIREBASE_CONFIG);
-      }
-      dbRef = firebase.database().ref('vise_operaciones_v1');
-
-      dbRef.on('value', (snapshot) => {
+    dbRef = firebase.database().ref('vise_operaciones_v1');
+    dbRef.on(
+      'value',
+      (snapshot) => {
         const remoteVal = snapshot.val();
         if (remoteVal !== null && typeof remoteVal === 'object') {
           const normalized = normalizeData(remoteVal);
           isApplyingRemoteUpdate = true;
           localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
           isApplyingRemoteUpdate = false;
-          if (typeof onDataUpdatedCallback === 'function') {
-            onDataUpdatedCallback(normalized);
+          if (typeof onDataUpdatedRef === 'function') {
+            onDataUpdatedRef(normalized);
           }
         } else {
           const localCurrent = loadData();
@@ -133,10 +107,72 @@ const ViseStorage = (() => {
             pushToCloud(localCurrent);
           }
         }
-      });
-    } catch (err) {
-      console.error('Error inicializando Firebase:', err);
+      },
+      (err) => {
+        console.error('Error leyendo Firebase Realtime Database:', err);
+      }
+    );
+  }
+
+  function mapAuthError(err) {
+    const code = err && err.code ? err.code : '';
+    switch (code) {
+      case 'auth/invalid-credential':
+      case 'auth/wrong-password':
+      case 'auth/user-not-found':
+        return 'Correo o contraseña incorrectos.';
+      case 'auth/invalid-email':
+        return 'El formato del correo electrónico no es válido.';
+      case 'auth/user-disabled':
+        return 'Esta cuenta se encuentra deshabilitada. Contacte al Coordinador.';
+      case 'auth/too-many-requests':
+        return 'Demasiados intentos fallidos. Espere unos minutos e intente de nuevo.';
+      case 'auth/network-request-failed':
+        return 'Sin conexión con Firebase. Verifique su acceso a Internet.';
+      default:
+        return err && err.message ? err.message : 'No fue posible iniciar sesión.';
     }
+  }
+
+  function pushToCloud(data) {
+    if (!dbRef || isApplyingRemoteUpdate) return;
+    if (!ensureFirebaseApp() || !firebase.auth().currentUser) {
+      console.warn('No hay sesión activa en Firebase Auth; el cambio solo quedó en caché local.');
+      return;
+    }
+    const cleanPayload = JSON.parse(JSON.stringify(normalizeData(data)));
+    cleanPayload.lastUpdated = new Date().toISOString();
+    dbRef.set(cleanPayload).catch((err) => {
+      console.error('Error sincronizando con Firebase:', err);
+    });
+  }
+
+  function initRealtimeSync(onDataUpdatedCallback, onAuthLostCallback) {
+    if (!ensureFirebaseApp()) {
+      console.warn('Firebase no está configurado o falta firebase-auth-compat.js en index.html.');
+      return;
+    }
+
+    onDataUpdatedRef = onDataUpdatedCallback;
+    if (authUnsubscribe) {
+      authUnsubscribe();
+    }
+
+    authUnsubscribe = firebase.auth().onAuthStateChanged((user) => {
+      if (user) {
+        if (!isSigningIn) {
+          attachRealtimeListener();
+        }
+      } else {
+        detachRealtimeListener();
+        if (!isSigningIn) {
+          sessionStorage.removeItem(SESSION_KEY);
+          if (typeof onAuthLostCallback === 'function') {
+            onAuthLostCallback();
+          }
+        }
+      }
+    });
   }
 
   function loadData() {
@@ -160,36 +196,97 @@ const ViseStorage = (() => {
     pushToCloud(normalized);
   }
 
-  function login(username, password) {
-    const u = (username || '').trim().toLowerCase();
-    const p = (password || '').trim();
-    const found = USERS_CATALOG.find(
-      (acc) => acc.username.toLowerCase() === u && acc.password === p
-    );
-    if (!found) {
-      throw new Error('Usuario o contraseña incorrectos.');
+  async function login(email, password) {
+    if (!ensureFirebaseApp()) {
+      throw new Error('Error de configuración: Firebase Auth no está disponible.');
     }
-    const session = {
-      username: found.username,
-      nombre: found.nombre,
-      rol: found.rol,
-      zona: found.zona,
-    };
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-    return session;
+
+    const cleanEmail = (email || '').trim().toLowerCase();
+    const cleanPass = (password || '').trim();
+    if (!cleanEmail || !cleanPass) {
+      throw new Error('Ingrese correo electrónico y contraseña.');
+    }
+
+    isSigningIn = true;
+    try {
+      let credential;
+      try {
+        await firebase.auth().setPersistence(firebase.auth.Auth.Persistence.SESSION);
+        credential = await firebase.auth().signInWithEmailAndPassword(cleanEmail, cleanPass);
+      } catch (err) {
+        throw new Error(mapAuthError(err));
+      }
+
+      const uid = credential.user.uid;
+      let profileSnap;
+      try {
+        profileSnap = await firebase.database().ref(`usuarios/${uid}`).once('value');
+      } catch (err) {
+        console.error('Error leyendo perfil operativo:', err);
+        await firebase.auth().signOut();
+        throw new Error('No se pudo leer el perfil operativo del usuario en Firebase.');
+      }
+
+      if (!profileSnap.exists()) {
+        await firebase.auth().signOut();
+        throw new Error(
+          `La cuenta no tiene perfil operativo asignado en Realtime Database (usuarios/${uid}).`
+        );
+      }
+
+      const profile = profileSnap.val();
+      if (!profile || !profile.rol || !profile.zona) {
+        await firebase.auth().signOut();
+        throw new Error(
+          `El perfil en usuarios/${uid} está incompleto. Verifique que tenga los campos rol y zona.`
+        );
+      }
+
+      const session = {
+        uid,
+        email: credential.user.email,
+        username: profile.username || credential.user.email,
+        nombre: profile.nombre || credential.user.email,
+        rol: profile.rol,
+        zona: profile.zona,
+      };
+
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      if (!dbRef) {
+        attachRealtimeListener();
+      }
+      return session;
+    } finally {
+      isSigningIn = false;
+    }
   }
 
   function getSession() {
     try {
       const raw = sessionStorage.getItem(SESSION_KEY);
-      return raw ? JSON.parse(raw) : null;
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      // Invalida sesiones previas a Firebase Auth que no incluyan uid
+      if (!parsed || !parsed.uid) {
+        sessionStorage.removeItem(SESSION_KEY);
+        return null;
+      }
+      return parsed;
     } catch {
       return null;
     }
   }
 
-  function logout() {
+  async function logout() {
+    detachRealtimeListener();
     sessionStorage.removeItem(SESSION_KEY);
+    if (ensureFirebaseApp() && firebase.auth().currentUser) {
+      try {
+        await firebase.auth().signOut();
+      } catch (err) {
+        console.error('Error cerrando sesión en Firebase:', err);
+      }
+    }
   }
 
   function sortColaboradoresByColor(list) {
