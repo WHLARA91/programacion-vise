@@ -312,7 +312,7 @@ const ViseApp = (() => {
                 } else if (cell.estado === 'DISPONIBLE') {
                   cellClass = 'color-disponible';
                   cellCC = cell.dispCC || '';
-                  cellLabel = cell.dispCC ? `DISP.<br>${cell.dispCC}` : 'DISPONIBLE';
+                  cellLabel = cell.dispCC ? `${cell.dispCC}` : 'DISPONIBLE';
                 } else if (cell.estado === 'NO_PRESTADO') {
                   cellClass = 'color-no-prestado';
                   cellCC = cell.cc || '';
