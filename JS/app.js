@@ -320,7 +320,7 @@ const ViseApp = (() => {
                 } else if (cell.estado === 'ADICIONAL') {
                   cellClass = 'color-adicional';
                   cellCC = cell.cc || '';
-                  cellLabel = ${cell.cc}`;
+                  cellLabel = `${cell.cc}`;
                 } else if (cell.estado === 'BACKUP') {
                   cellClass = `color-${cell.color || 'amber'}`;
                   cellCC = cell.cc || '';
